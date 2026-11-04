@@ -18,7 +18,8 @@ if (!CODE_CMD.length) throw new Error("Set CODE_CMD, e.g. CODE_CMD='python scrip
 const n = String(Math.floor(Math.random() * 1e7)).padStart(7, "0");
 const phone = `0803${n}`;
 // example.com, not .test: Paystack refuses a .test address, and a verification run pays with this account.
-const email = `e2e.${n}@example.com`;
+// EMAIL=<local>+{n}@<domain> sends to a real inbox instead, e.g. Resend's delivered@resend.dev.
+const email = process.env.EMAIL ? process.env.EMAIL.replace("{n}", n) : `e2e.${n}@example.com`;
 
 const browser = await chromium.launch({ channel: "msedge" });
 // JS=1 runs the same flow with JavaScript on: the phone is then grouped as it

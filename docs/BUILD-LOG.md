@@ -30,6 +30,32 @@ was checked live and what the result was. Say plainly when something is
 
 ---
 
+## 2026-11-05 — Live email check: the deployed API is not sending
+**Commit(s):** the commit that adds this entry.
+
+**Built:** `web/scripts/e2e-forgot.mjs` (AUT-05 with JavaScript off: ask for a code,
+reset, sign in with the new password). `e2e-register.mjs` takes `EMAIL=` (with `{n}`)
+so a run can go to a real inbox such as `delivered+…@resend.dev`; the code is then
+read back from Resend's API instead of the outbox.
+
+**Verified:** a new full-access Resend key (local `api/.env` only, not committed)
+sends from `no-reply@badellafarmandranch.site` through `ResendSender`. A live
+registration on `kafriadanet-frontend.vercel.app` succeeded and queued its code
+(outbox row 1246), but **nothing sent it**: every row since 2026-10-22 (1240–1246,
+including real sign-ups on 2026-11-03) has `attempts = 0`, no recorded job has run
+since 2026-10-06, and expired codes have not been marked failed. So the in-process
+job thread from `827ea6b` is not running on the Render service. Either it still runs
+an older build, or its environment sets `RUN_JOBS_IN_PROCESS=false` or
+`ENVIRONMENT=local`. The Render service and its logs could not be checked from here.
+
+**Not done / open:** on Render, set `RESEND_API_KEY` (new key) and
+`EMAIL_FROM=no-reply@badellafarmandranch.site`, confirm `ENVIRONMENT=staging` and
+that `RUN_JOBS_IN_PROCESS` is unset, deploy `56b8f54` or later, then re-run both e2e
+scripts against the live site. The live registration left one throwaway athlete
+(`delivered+e2e5666333@resend.dev`).
+
+---
+
 ## 2026-11-03 — Club stage three; codes sent on the deployed site; club-owned files
 **Commit(s):** `827ea6b` and the commit that adds this entry, on branch `redesign`.
 
