@@ -58,3 +58,26 @@ def test_the_api_runs_no_jobs_locally_by_default(monkeypatch: pytest.MonkeyPatch
     with client:
         assert client.get("/healthz").status_code == 200
     assert seen == {}
+
+
+def test_email_is_sent_when_no_sms_provider_is_configured(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Found 2026-11-05: with SMS_PROVIDER=none the outbox job skipped every row,
+    so email codes queued on the deployed site and were never sent."""
+    from kafriada.outbox import service as outbox
+
+    monkeypatch.setenv("SMS_PROVIDER", "none")
+    monkeypatch.setenv("EMAIL_PROVIDER", "resend")
+    monkeypatch.setenv("RESEND_API_KEY", "re_test")
+    get_settings.cache_clear()
+    seen: dict[str, object] = {}
+
+    def drain(**kwargs: object) -> outbox.DrainResult:
+        seen.update(kwargs)
+        return outbox.DrainResult(sent=1, retried=0, failed=0)
+
+    monkeypatch.setattr(outbox, "drain", drain)
+    try:
+        assert jobs._drain_outbox() == {"sent": 1, "retried": 0, "failed": 0}
+        assert getattr(seen["email_sender"], "name", None) == "resend"
+    finally:
+        get_settings.cache_clear()

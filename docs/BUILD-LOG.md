@@ -54,6 +54,13 @@ that `RUN_JOBS_IN_PROCESS` is unset, deploy `56b8f54` or later, then re-run both
 scripts against the live site. The live registration left one throwaway athlete
 (`delivered+e2e5666333@resend.dev`).
 
+**Follow-up, same day:** Render was running as `ENVIRONMENT=local` (so the job thread
+never started). Set to `staging`, it refused `MEDIA_STORE=local`; now `none`. Jobs then
+ran, but the outbox job returned "skipped" whenever `SMS_PROVIDER=none`, so email
+never went out either. `_drain_outbox` now skips only when neither SMS nor email is
+configured and passes the email sender, as `outbox.dispatch` already did. Test:
+`test_email_is_sent_when_no_sms_provider_is_configured` (red without the fix).
+
 ---
 
 ## 2026-11-03 — Club stage three; codes sent on the deployed site; club-owned files

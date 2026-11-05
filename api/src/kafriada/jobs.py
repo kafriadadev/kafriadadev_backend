@@ -53,9 +53,10 @@ from kafriada.contexts.media.store import build_store
 from kafriada.contexts.payments import reconcile
 from kafriada.db.engine import app_engine
 from kafriada.main import configure_logging
+from kafriada.outbox import email_providers
 from kafriada.outbox import service as outbox
 from kafriada.outbox.providers import build_sender
-from kafriada.settings import MediaStoreKind, SmsProvider, get_settings
+from kafriada.settings import EmailProvider, MediaStoreKind, SmsProvider, get_settings
 
 log = structlog.get_logger(__name__)
 
@@ -92,9 +93,11 @@ class Outcome:
 # ---------------------------------------------------------------------------
 def _drain_outbox() -> Summary:
     cfg = get_settings()
-    if cfg.sms_provider is SmsProvider.NONE:
-        return {"skipped": "no SMS provider is configured"}
-    result = outbox.drain(limit=20, sender=build_sender(cfg))
+    if cfg.sms_provider is SmsProvider.NONE and cfg.email_provider is EmailProvider.NONE:
+        return {"skipped": "no SMS or email provider is configured"}
+    result = outbox.drain(
+        limit=20, sender=build_sender(cfg), email_sender=email_providers.build_sender(cfg)
+    )
     return {"sent": result.sent, "retried": result.retried, "failed": result.failed}
 
 
