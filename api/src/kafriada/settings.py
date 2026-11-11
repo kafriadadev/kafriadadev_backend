@@ -44,6 +44,7 @@ class MediaStoreKind(StrEnum):
     NONE = "none"
     LOCAL = "local"
     R2 = "r2"
+    SUPABASE = "supabase"
 
 
 class Environment(StrEnum):
@@ -207,7 +208,8 @@ class Settings(BaseSettings):
     # -- Media (photographs and identity documents) ------------------------
     # Where the bytes live. 'none' refuses uploads with "not available yet";
     # 'local' is a directory on this machine, for development and tests, and is
-    # refused outside local; 'r2' is a PRIVATE Cloudflare R2 bucket.
+    # refused outside local; 'r2' is a PRIVATE Cloudflare R2 bucket; 'supabase' is a
+    # PRIVATE Supabase Storage bucket reached over its S3 protocol.
     media_store: MediaStoreKind = MediaStoreKind.NONE
     media_local_dir: str = ".media"
     media_max_bytes: int = Field(default=10 * 1024 * 1024, ge=1024, le=25 * 1024 * 1024)
@@ -215,6 +217,13 @@ class Settings(BaseSettings):
     r2_access_key_id: str | None = None
     r2_secret_access_key: SecretStr | None = None
     r2_bucket: str | None = None
+    # Storage -> S3 Configuration in the Supabase dashboard. The region is the
+    # project's own (Frankfurt is eu-central-1).
+    supabase_project_ref: str | None = None
+    supabase_s3_region: str | None = None
+    supabase_s3_access_key_id: str | None = None
+    supabase_s3_secret_access_key: SecretStr | None = None
+    supabase_bucket: str | None = None
     media_timeout_seconds: float = Field(default=15.0, gt=0, le=60)
 
     # -- SMS --------------------------------------------------------------
@@ -377,6 +386,17 @@ class Settings(BaseSettings):
             ]
             if missing:
                 raise ValueError(f"media_store is r2 but {', '.join(missing)} is not set")
+        if self.media_store is MediaStoreKind.SUPABASE:
+            missing = [
+                name
+                for name in (
+                    "supabase_project_ref", "supabase_s3_region", "supabase_s3_access_key_id",
+                    "supabase_s3_secret_access_key", "supabase_bucket",
+                )
+                if not getattr(self, name)
+            ]
+            if missing:
+                raise ValueError(f"media_store is supabase but {', '.join(missing)} is not set")
         return self
 
     @model_validator(mode="after")
@@ -436,9 +456,9 @@ class Settings(BaseSettings):
             problems.append("paystack_secret_key is required in production")
         elif self.paystack_secret_key.get_secret_value().startswith("sk_test_"):
             problems.append("refusing a Paystack TEST key in production")
-        if self.media_store is not MediaStoreKind.R2:
+        if self.media_store not in (MediaStoreKind.R2, MediaStoreKind.SUPABASE):
             problems.append(
-                "media_store must be 'r2' in production — 'local' and 'none' keep no "
+                "media_store must be 'r2' or 'supabase' in production — 'local' and 'none' keep no "
                 "photographs anywhere durable"
             )
         if self.payment_provider is not PaymentProviderKind.PAYSTACK:

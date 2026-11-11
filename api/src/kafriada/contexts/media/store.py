@@ -189,32 +189,36 @@ def presign_url(
     return f"https://{host}{encoded_path}?{canonical_query}&X-Amz-Signature={signature}"
 
 
-class R2Store:
-    """A private Cloudflare R2 bucket, addressed path-style."""
+class S3Store:
+    """A private bucket behind the S3 protocol, addressed path-style.
 
-    name = "r2"
+    Cloudflare R2 and Supabase Storage both speak it; they differ only in the
+    host, a path prefix before the bucket, and the signing region.
+    """
+
     direct_upload = True
 
-    def __init__(self, settings: Settings | None = None) -> None:
-        cfg = settings or get_settings()
-        if not (
-            cfg.r2_account_id and cfg.r2_access_key_id and cfg.r2_secret_access_key and cfg.r2_bucket
-        ):
-            raise NotConfigured()
-        self._host = f"{cfg.r2_account_id}.r2.cloudflarestorage.com"
-        self._bucket = cfg.r2_bucket
-        self._access = cfg.r2_access_key_id
-        self._secret = cfg.r2_secret_access_key.get_secret_value()
-        self._timeout = cfg.media_timeout_seconds
+    def __init__(
+        self, *, name: str, host: str, prefix: str, region: str, bucket: str,
+        access_key: str, secret_key: str, timeout: float,
+    ) -> None:
+        self.name = name
+        self._host = host
+        self._prefix = prefix
+        self._region = region
+        self._bucket = bucket
+        self._access = access_key
+        self._secret = secret_key
+        self._timeout = timeout
 
     def _url(self, method: str, key: str, expires_seconds: int = 60) -> str:
         return presign_url(
             method=method,
             host=self._host,
-            path=f"/{self._bucket}/{_checked(key)}",
+            path=f"{self._prefix}/{self._bucket}/{_checked(key)}",
             access_key=self._access,
             secret_key=self._secret,
-            region="auto",
+            region=self._region,
             now=datetime.now(UTC),
             expires_seconds=expires_seconds,
         )
@@ -225,7 +229,7 @@ class R2Store:
                 method, self._url(method, key), timeout=self._timeout, **kwargs  # type: ignore[arg-type]
             )
         except httpx.HTTPError as exc:
-            raise StoreError(f"r2 unreachable: {type(exc).__name__}") from exc
+            raise StoreError(f"{self.name} unreachable: {type(exc).__name__}") from exc
 
     def presign_put(self, key: str, *, expires_seconds: int) -> str | None:
         return self._url("PUT", key, expires_seconds)
@@ -233,14 +237,14 @@ class R2Store:
     def put(self, key: str, data: bytes) -> None:
         response = self._call("PUT", key, content=data)
         if not response.is_success:
-            raise StoreError(f"r2 refused a write ({response.status_code})", transient=response.status_code >= 500)
+            raise StoreError(f"{self.name} refused a write ({response.status_code})", transient=response.status_code >= 500)
 
     def head(self, key: str) -> ObjectInfo | None:
         response = self._call("HEAD", key)
         if response.status_code == 404:
             return None
         if not response.is_success:
-            raise StoreError(f"r2 head failed ({response.status_code})", transient=response.status_code >= 500)
+            raise StoreError(f"{self.name} head failed ({response.status_code})", transient=response.status_code >= 500)
         return ObjectInfo(int(response.headers.get("content-length", "0")))
 
     def get(self, key: str, *, max_bytes: int) -> bytes | None:
@@ -248,7 +252,7 @@ class R2Store:
         if response.status_code == 404:
             return None
         if not response.is_success:
-            raise StoreError(f"r2 read failed ({response.status_code})", transient=response.status_code >= 500)
+            raise StoreError(f"{self.name} read failed ({response.status_code})", transient=response.status_code >= 500)
         if len(response.content) > max_bytes:
             raise StoreError("object is larger than the caller will accept", transient=False)
         return response.content
@@ -256,7 +260,38 @@ class R2Store:
     def delete(self, key: str) -> None:
         response = self._call("DELETE", key)
         if not response.is_success and response.status_code != 404:
-            raise StoreError(f"r2 delete failed ({response.status_code})", transient=response.status_code >= 500)
+            raise StoreError(f"{self.name} delete failed ({response.status_code})", transient=response.status_code >= 500)
+
+
+def R2Store(settings: Settings | None = None) -> S3Store:
+    """A private Cloudflare R2 bucket."""
+    cfg = settings or get_settings()
+    if not (
+        cfg.r2_account_id and cfg.r2_access_key_id and cfg.r2_secret_access_key and cfg.r2_bucket
+    ):
+        raise NotConfigured()
+    return S3Store(
+        name="r2", host=f"{cfg.r2_account_id}.r2.cloudflarestorage.com", prefix="", region="auto",
+        bucket=cfg.r2_bucket, access_key=cfg.r2_access_key_id,
+        secret_key=cfg.r2_secret_access_key.get_secret_value(), timeout=cfg.media_timeout_seconds,
+    )
+
+
+def SupabaseStore(settings: Settings | None = None) -> S3Store:
+    """A private Supabase Storage bucket, over Supabase's S3 endpoint."""
+    cfg = settings or get_settings()
+    if not (
+        cfg.supabase_project_ref and cfg.supabase_s3_region and cfg.supabase_s3_access_key_id
+        and cfg.supabase_s3_secret_access_key and cfg.supabase_bucket
+    ):
+        raise NotConfigured()
+    return S3Store(
+        name="supabase", host=f"{cfg.supabase_project_ref}.storage.supabase.co",
+        prefix="/storage/v1/s3", region=cfg.supabase_s3_region, bucket=cfg.supabase_bucket,
+        access_key=cfg.supabase_s3_access_key_id,
+        secret_key=cfg.supabase_s3_secret_access_key.get_secret_value(),
+        timeout=cfg.media_timeout_seconds,
+    )
 
 
 def build_store(settings: Settings | None = None) -> ObjectStore:
@@ -264,6 +299,8 @@ def build_store(settings: Settings | None = None) -> ObjectStore:
     match cfg.media_store:
         case MediaStoreKind.R2:
             return R2Store(cfg)
+        case MediaStoreKind.SUPABASE:
+            return SupabaseStore(cfg)
         case MediaStoreKind.LOCAL:
             return LocalStore(cfg.media_local_dir)
         case _:

@@ -26,7 +26,9 @@ from kafriada.contexts.media.store import (
     NoStore,
     NotConfigured,
     R2Store,
+    S3Store,
     StoreError,
+    SupabaseStore,
     build_store,
     presign_url,
 )
@@ -106,6 +108,44 @@ class TestLocalStore:
         assert LocalStore(tmp_path).presign_put("a", expires_seconds=60) is None
 
 
+def supabase_settings(**over: object):  # type: ignore[no-untyped-def]
+    return build(
+        media_store="supabase", supabase_project_ref="abcref", supabase_s3_region="eu-central-1",
+        supabase_s3_access_key_id="AKSUPA", supabase_s3_secret_access_key="t" * 30,
+        supabase_bucket="kafriada-media", **over,
+    )
+
+
+class TestSupabaseAdapter:
+    def test_a_presigned_put_goes_to_the_s3_path_under_the_project_and_signs_its_region(self) -> None:
+        url = SupabaseStore(supabase_settings()).presign_put("verification/x/original", expires_seconds=900)
+        assert url is not None
+        assert url.startswith(
+            "https://abcref.storage.supabase.co/storage/v1/s3/kafriada-media/verification/x/original?"
+        )
+        assert "eu-central-1%2Fs3%2Faws4_request" in url
+        assert "t" * 30 not in url
+
+    def test_failures_name_supabase(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(store_mod.httpx, "request", lambda *a, **k: httpx.Response(403))
+        with pytest.raises(StoreError, match="supabase refused a write"):
+            SupabaseStore(supabase_settings()).put("k", b"x")
+
+    def test_a_missing_credential_will_not_start(self) -> None:
+        with pytest.raises(ValidationError, match="supabase_bucket"):
+            build(
+                media_store="supabase", supabase_project_ref="a", supabase_s3_region="eu-central-1",
+                supabase_s3_access_key_id="b", supabase_s3_secret_access_key="c" * 30,
+            )
+
+    def test_production_accepts_it(self) -> None:
+        assert production(**{
+            "media_store": "supabase", "supabase_project_ref": "abcref",
+            "supabase_s3_region": "eu-central-1", "supabase_s3_access_key_id": "AKSUPA",
+            "supabase_s3_secret_access_key": "t" * 30, "supabase_bucket": "kafriada-media",
+        }).media_store == "supabase"
+
+
 class TestR2Adapter:
     def test_a_presigned_put_addresses_the_bucket_path_style_and_carries_a_signature(self) -> None:
         url = R2Store(r2_settings()).presign_put("verification/x/original", expires_seconds=900)
@@ -169,7 +209,10 @@ class TestChoosingAStore:
     def test_local_and_r2_are_chosen_by_configuration(self, tmp_path: Path) -> None:
         local = build(media_store="local", media_local_dir=str(tmp_path))
         assert isinstance(build_store(local), LocalStore)
-        assert isinstance(build_store(r2_settings()), R2Store)
+        chosen = build_store(r2_settings())
+        assert isinstance(chosen, S3Store) and chosen.name == "r2"
+        supabase = build_store(supabase_settings())
+        assert isinstance(supabase, S3Store) and supabase.name == "supabase"
 
     def test_r2_with_a_missing_credential_will_not_start(self) -> None:
         with pytest.raises(ValidationError, match="r2_bucket"):
