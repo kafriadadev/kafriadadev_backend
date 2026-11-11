@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 
 import { IconLock, IconSearch, IconSend } from "@/components/icons";
 import { EmptyNet, RaisedFlag } from "@/components/illustrations";
-import { AthleteShell } from "@/components/ui/AthleteShell";
+import { ClubShell } from "@/components/ui/ClubShell";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
@@ -61,7 +61,7 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
   const back = `/clubs/${encodeURIComponent(id)}`;
 
   return (
-    <AthleteShell current="clubs" kuid={kuid}>
+    <ClubShell current="squad" clubId={id}>
       <PageHead back={{ href: back, label: t("back") }} eyebrow={t("eyebrow")} title={t("title")} />
       {error ? <Notice signal="red" title={t("error")} className="mb-6"><p>{error}</p></Notice> : null}
 
@@ -100,6 +100,6 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
           </section>
         ) : null}
       </div>
-    </AthleteShell>
+    </ClubShell>
   );
 }

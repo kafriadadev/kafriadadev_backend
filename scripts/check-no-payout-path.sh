@@ -85,6 +85,19 @@ api/src/kafriada/contexts/clubs/verification.py:512:            email=f"{row['na
 web/src/app/admin/clubs/page.tsx:72:          title={done === "approved" ? "Club approved" : done === "revoked" ? "Verification withdrawn" : "Club suspended"}
 web/src/app/admin/clubs/[id]/revoke/actions.ts:24:  if (!reason) redirect(`${back}?${new URLSearchParams({ error: "Say why this is being withdrawn." })}`);
 web/src/app/admin/clubs/[id]/revoke/page.tsx:108:              Nothing to withdraw — only a currently verified club can be.
+api/src/kafriada/contexts/admin/data_requests.py:12:approved verification is withdrawn and one under review is closed. The public profile,
+api/src/kafriada/contexts/admin/data_requests.py:378:    """An approved badge is withdrawn; one waiting for a decision is closed. A draft has no
+web/src/app/admin/revoke/page.tsx:56:      <NoAccess title="Withdraw a verification" message="Only a super administrator can withdraw a badge." />
+web/src/app/admin/revoke/page.tsx:85:        lede={<>Finds an athlete&rsquo;s verification by their KAFRIADA NET ID, so it can be withdrawn with a reason. The badge and photo come down immediately; the KAFRIADA NET ID itself is never affected.</>}
+web/src/app/admin/revoke/page.tsx:92:            The badge for <span>{done}</span> has been withdrawn.
+web/src/app/admin/revoke/page.tsx:137:              // ADM-03: say exactly what withdrawing does, and what it does not, before it is done.
+web/src/app/admin/revoke/page.tsx:142:                  <li>Show &ldquo;Verification withdrawn&rdquo; on the public profile</li>
+web/src/app/clubs/[id]/page.tsx:150:            <Squad t={t} rows={invited} clubId={club.club_id} tab="invitations" action={t("withdraw")} />
+web/src/app/verify/page.tsx:96:        <Start t={t} v={v} me={me} details={details} withdrawn={v.state === "revoked"} />
+web/src/app/verify/page.tsx:166:function Start({ t, v, me, details, withdrawn }: { t: T; v: Verification; me: Me; details: StageTwoDetails; withdrawn: boolean }) {
+web/src/app/verify/page.tsx:173:      {withdrawn ? <Notice signal="whistle" title={t("withdrawn")} className="mb-6"><p>{t("withdrawnText")}</p></Notice> : null}
+web/src/components/SubmitButton.tsx:7:   * "danger" for the button that confirms taking something away (withdraw, revoke, reject);
+web/src/pages/a/[kuid].tsx:87:    : p.verification_withdrawn ? t("profile.withdrawn") : t("profile.notChecked");
 EOF
 
 SEARCH_PATHS=(api/src web/src web/app)

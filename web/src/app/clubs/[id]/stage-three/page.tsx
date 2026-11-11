@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 
 import { IconCheck, IconLock, IconShieldCheck } from "@/components/icons";
 import { RaisedFlag } from "@/components/illustrations";
-import { AthleteShell } from "@/components/ui/AthleteShell";
+import { ClubShell } from "@/components/ui/ClubShell";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
@@ -84,7 +84,7 @@ export default async function ClubStageThreePage({ params, searchParams }: { par
   const linkSlots = Array.from({ length: MAX_LINKS }, (_, i) => s.links[i] ?? "");
 
   return (
-    <AthleteShell current="clubs" kuid={kuid}>
+    <ClubShell current="home" clubId={id}>
       <PageHead back={{ href: base, label: t("back") }} eyebrow={t("eyebrow", { name: s.club_name })} title={t("title")} />
 
       <div className="mb-6 space-y-3 empty:hidden">
@@ -191,6 +191,6 @@ export default async function ClubStageThreePage({ params, searchParams }: { par
           </div>
         </>
       )}
-    </AthleteShell>
+    </ClubShell>
   );
 }

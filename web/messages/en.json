@@ -328,10 +328,9 @@
   "athleteNav": {
     "label": "Athlete",
     "home": "Home",
-    "card": "My card",
-    "clubs": "Clubs",
-    "verify": "Verify",
-    "me": "Me"
+    "leagues": "Leagues",
+    "community": "Community",
+    "shop": "Shop"
   },
   "me": {
     "title": "My account",
@@ -1220,5 +1219,57 @@
     "approve": "Approve: verified",
     "approved": "Verified",
     "emptyText": "No stage-three cases are waiting in this LGA."
+  },
+  "clubNav": {
+    "label": "Club",
+    "home": "Home",
+    "squad": "Squad",
+    "leagues": "Leagues",
+    "shop": "Shop"
+  },
+  "leagues": {
+    "title": "Leagues",
+    "eyebrow": "Coming soon",
+    "lede": "Leagues and tournaments open later in the pilot.",
+    "register": "Clubs register their squads for leagues and tournaments.",
+    "fixtures": "Fixtures and match days, with venues and kick-off times.",
+    "results": "Results and statistics recorded on each player's profile."
+  },
+  "shop": {
+    "title": "Shop",
+    "eyebrow": "Coming soon",
+    "lede": "The marketplace opens later in the pilot.",
+    "kit": "Kit and equipment for players and clubs.",
+    "deals": "Offers from KAFRIADA NET sponsors and partners.",
+    "sellers": "Every seller checked before they can list."
+  },
+  "community": {
+    "title": "Community",
+    "eyebrow": "Your updates",
+    "invitations": "Club invitations",
+    "answer": "Answer",
+    "noInvitations": "No invitations waiting.",
+    "inClub": "You play for {club}.",
+    "verification": "Verification",
+    "stage": "Stage {n}",
+    "state": {
+      "none": "Not started",
+      "draft": "Not sent yet",
+      "under_review": "Being checked",
+      "approved": "Approved",
+      "rejected": "Not approved",
+      "escalated": "See your coordinator",
+      "revoked": "Withdrawn",
+      "locked": "After stage two"
+    }
+  },
+  "adminMarketplace": {
+    "title": "Marketplace",
+    "lede": "The marketplace is not open yet. When it opens, this section will hold:",
+    "items": [
+      "Seller applications to approve or refuse",
+      "Listings reported by users",
+      "Orders placed through the marketplace"
+    ]
   }
 }

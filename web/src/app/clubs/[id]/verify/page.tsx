@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 
 import { IconCheck, IconFileText, IconLock, IconRefresh, IconShieldCheck } from "@/components/icons";
 import { RaisedFlag } from "@/components/illustrations";
-import { AthleteShell } from "@/components/ui/AthleteShell";
+import { ClubShell } from "@/components/ui/ClubShell";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { PageHead } from "@/components/ui/Page";
@@ -77,7 +77,7 @@ export default async function VerifyClubPage({ params, searchParams }: { params:
   const gets = t.raw("gets") as string[];
 
   return (
-    <AthleteShell current="clubs" kuid={kuid}>
+    <ClubShell current="home" clubId={id}>
       <div className="mb-6">
         <Stepper steps={steps} current={step} label={t("title")} progressText={`${t("title")} · ${steps[step]}`} />
       </div>
@@ -160,7 +160,7 @@ export default async function VerifyClubPage({ params, searchParams }: { params:
           </div>
         </>
       )}
-    </AthleteShell>
+    </ClubShell>
   );
 }
 

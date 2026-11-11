@@ -2,38 +2,40 @@ import { signOutAction } from "@/app/me/actions";
 import { Logo } from "./brand/Logo";
 import {
   IconCash, IconFileText, IconHome, IconLock, IconLogout, IconMapPin, IconMenu2, IconRefresh, IconShieldCheck,
-  IconShirtSport, IconUser, IconUsersGroup, IconX,
+  IconShirtSport, IconShoppingBag, IconUser, IconUsersGroup, IconX,
 } from "./icons";
 import { cn } from "@/lib/cn";
 
+// Four sections, as on every other role's tab bar.
 const GROUPS = [
   {
-    label: null,
-    links: [{ href: "/admin", label: "Overview", Icon: IconHome }],
-  },
-  {
-    label: "People and clubs",
+    label: "Overview",
     links: [
-      { href: "/admin/users", label: "Users and roles", Icon: IconUsersGroup },
-      { href: "/admin/clubs", label: "Clubs", Icon: IconShirtSport },
-      { href: "/admin/club-verification", label: "Club reviews", Icon: IconShieldCheck },
-      { href: "/admin/club-stage-three", label: "Stage three reviews", Icon: IconShieldCheck },
+      { href: "/admin", label: "Overview", Icon: IconHome },
+      { href: "/admin/rollout", label: "LGA rollout", Icon: IconMapPin },
+      { href: "/admin/audit", label: "Audit log", Icon: IconFileText },
     ],
   },
   {
-    label: "Verification and money",
+    label: "Approvals",
     links: [
+      { href: "/admin/clubs", label: "Clubs", Icon: IconShirtSport },
+      { href: "/admin/club-verification", label: "Club reviews", Icon: IconShieldCheck },
+      { href: "/admin/club-stage-three", label: "Club stage three", Icon: IconShieldCheck },
       { href: "/admin/revoke", label: "Withdraw a verification", Icon: IconRefresh },
       { href: "/admin/reversal", label: "Record a refund", Icon: IconCash },
     ],
   },
   {
-    label: "Programme",
+    label: "Users",
     links: [
-      { href: "/admin/rollout", label: "LGA rollout", Icon: IconMapPin },
+      { href: "/admin/users", label: "Users and roles", Icon: IconUsersGroup },
       { href: "/admin/data-requests", label: "Data requests", Icon: IconLock },
-      { href: "/admin/audit", label: "Audit log", Icon: IconFileText },
     ],
+  },
+  {
+    label: "Marketplace",
+    links: [{ href: "/admin/marketplace", label: "Marketplace", Icon: IconShoppingBag }],
   },
 ] as const;
 

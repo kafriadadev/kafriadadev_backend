@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 
 import { ClubFields } from "@/components/ClubFields";
 import { RaisedFlag } from "@/components/illustrations";
-import { AthleteShell } from "@/components/ui/AthleteShell";
+import { ClubShell } from "@/components/ui/ClubShell";
 import { Button } from "@/components/ui/Button";
 import { ErrorSummary } from "@/components/ui/Field";
 import { PageHead } from "@/components/ui/Page";
@@ -68,7 +68,7 @@ export default async function EditClubPage({ params, searchParams }: { params: P
   };
 
   return (
-    <AthleteShell current="clubs" kuid={kuid}>
+    <ClubShell current="home" clubId={id}>
       <PageHead back={{ href: `/clubs/${encodeURIComponent(id)}?tab=details`, label: club.name }} eyebrow={t("eyebrow")} title={t("title")} lede={t("lede")} />
       <div className="mb-8 empty:hidden">
         {error ? <ErrorSummary title={t("error")} errors={[{ field: badField || "name", message: error }]} /> : null}
@@ -78,6 +78,6 @@ export default async function EditClubPage({ params, searchParams }: { params: P
         <ClubFields values={{ get, all }} badField={badField} error={error} fixed={{ sport: club.sport, lga_name: club.lga_name }} stage2 />
         <SubmitButton pendingLabel={t("pending")}>{t("submit")}</SubmitButton>
       </form>
-    </AthleteShell>
+    </ClubShell>
   );
 }

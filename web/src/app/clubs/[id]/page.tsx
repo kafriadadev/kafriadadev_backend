@@ -6,7 +6,7 @@ import { IconPosition, IconShieldCheck, IconShirtSport, IconUserPlus } from "@/c
 import { KitRail, RaisedFlag } from "@/components/illustrations";
 import { Iso } from "@/components/iso/Iso";
 import { squadBench } from "@/components/iso/scenes";
-import { AthleteShell } from "@/components/ui/AthleteShell";
+import { ClubShell } from "@/components/ui/ClubShell";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { PageHead } from "@/components/ui/Page";
@@ -73,7 +73,7 @@ export default async function ClubPage({ params, searchParams }: { params: Promi
     one(query[key]) ? <Notice signal={signal} title={title}><p>{key === "error" ? one(query.error) : text}</p></Notice> : null;
 
   return (
-    <AthleteShell current="clubs" kuid={kuid}>
+    <ClubShell current={tab === "roster" ? "home" : "squad"} clubId={id}>
       <PageHead back={{ href: "/me", label: t("back") }} eyebrow={t("eyebrow", { sport: club.sport, lga: club.lga_name })} title={club.name} />
 
       <div className="mb-6 space-y-3 empty:hidden">
@@ -154,7 +154,7 @@ export default async function ClubPage({ params, searchParams }: { params: Promi
         ) : null}
         {tab === "details" ? <Details t={t} club={club} base={base} /> : null}
       </div>
-    </AthleteShell>
+    </ClubShell>
   );
 }
 

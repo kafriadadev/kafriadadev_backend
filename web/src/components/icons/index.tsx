@@ -20,6 +20,8 @@ export {
   IconQrcode,
   IconScan,
   IconTrophy,
+  IconShoppingBag,
+  IconMessages,
   IconCash,
   IconShieldCheck,
   IconMapPin,

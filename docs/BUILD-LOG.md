@@ -30,6 +30,33 @@ was checked live and what the result was. Say plainly when something is
 
 ---
 
+## 2026-11-11 — Four-tab navigation for athletes, clubs and the administrator
+**Commit(s):** the commit that adds this entry.
+
+**Built:** every role has four sections (GDOC 9.7).
+- **Athlete** (`AthleteShell`): Home (`/me`, which links the card, verification and
+  details), Leagues, Community, Shop. `/community` lists club invitations and where
+  stages two and three stand, each linking to the screen that acts on it.
+- **Club** (new `ClubShell`, on every `/clubs/[id]` screen): Home (the dashboard),
+  Squad (players and invitations), Leagues, Shop. Club screens used the athlete's
+  frame before, so a representative with no athlete record saw no tabs at all.
+- **Super administrator** (`AdminNav`): the sidebar regrouped as Overview, Approvals,
+  Users, Marketplace; `/admin/marketplace` is new.
+- `/leagues` and `/shop` say what is coming; `RoleFrame` shows them in the viewer's
+  own frame (`?club=` picks the club). No leagues or marketplace API exists yet.
+- `scripts/check-no-payout-path.sh`: the allowlist had gone stale ("withdraw" a badge
+  or an invitation, text changed by the redesign); the current lines are added.
+
+**Verified:** typecheck, lint, `npm run build`; each page fetched as an athlete, a club
+representative and a super administrator shows that role's four sections;
+`check:render` with those three sessions on `/me`, `/community`, `/leagues`, `/shop`,
+`/verify`, `/verify/stage-three`, the club dashboard and squad, `/admin` and
+`/admin/marketplace`: all passed. Local database only.
+
+**Not done / open:** leagues, community posts and the marketplace themselves.
+
+---
+
 ## 2026-11-11 — Athlete stages two and three; Supabase Storage
 **Commit(s):** `dd5d41a` (storage) and the commit that adds this entry.
 
