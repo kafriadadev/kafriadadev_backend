@@ -16,6 +16,7 @@ import { ApiError, getMe, getReviewCase, getReviewQueue, type Me, type QueueItem
 import { formatNaira } from "@/lib/money";
 import { sessionToken } from "@/lib/session";
 import { decideAction } from "./actions";
+import { StageSwitch } from "./StageSwitch";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("coordNav"))("queue") };
@@ -91,6 +92,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
   if (!current || !c) {
     return (
       <CoordinatorShell current="queue" lga={lga} token={token}>
+        <StageSwitch lga={lga} current={2} />
         {banner}
         <PageState art={<BigWhistle />} title={queue.length ? t("end") : t("allCaught")}
           action={queue.length ? <Button href={`/review?lga=${encodeURIComponent(lga)}`} size="lg" block>{t("first")}</Button> : undefined}>
@@ -110,6 +112,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
 
   return (
     <CoordinatorShell current="queue" lga={lga} token={token}>
+      <StageSwitch lga={lga} current={2} />
       {banner}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PageHead eyebrow={t("eyebrow", { count: queue.length })} title={t("title", { n: index + 1, total: queue.length })} lede={lede} className="mb-4" />
@@ -117,8 +120,8 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
-        <section aria-label={t("photo")} className="grid gap-3 sm:grid-cols-2">
-          {(["photo", "document"] as const).map((kind) => (
+        <section aria-label={t("photo")} className="grid gap-3">
+          {(["photo"] as const).map((kind) => (
             <figure key={kind} className="overflow-hidden rounded-card border border-line bg-surface">
               <figcaption className="px-3 py-2 text-xs font-bold uppercase tracking-[0.1em] text-muted">{t(kind)}</figcaption>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -134,6 +137,12 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
               <div><dt className="text-xs font-bold uppercase tracking-[0.1em] text-muted">{t("name")}</dt><dd className="font-display text-2xl font-extrabold uppercase italic">{c.full_name}</dd></div>
               <div><dt className="text-xs font-bold uppercase tracking-[0.1em] text-muted">{t("dob")}</dt><dd className="font-bold">{c.date_of_birth} · {t("age", { age: c.age })}</dd></div>
               <div><dt className="text-xs font-bold uppercase tracking-[0.1em] text-muted">{t("attempt")}</dt><dd className="font-bold">{t("attemptOf", { n: c.attempt })}</dd></div>
+              {c.career_history ? (
+                <div><dt className="text-xs font-bold uppercase tracking-[0.1em] text-muted">{t("history")}</dt><dd className="whitespace-pre-line">{c.career_history}</dd></div>
+              ) : null}
+              {c.awards ? (
+                <div><dt className="text-xs font-bold uppercase tracking-[0.1em] text-muted">{t("awards")}</dt><dd className="whitespace-pre-line">{c.awards}</dd></div>
+              ) : null}
             </dl>
             <KuidStrip kuid={c.kuid} label={t("id")} className="mt-4" />
           </section>

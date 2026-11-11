@@ -25,7 +25,7 @@ from kafriada.db.engine import money_transaction
 from tests._access_helpers import new_phone, sql
 from tests._registration import registration
 
-PRICE = 250_000
+PRICE = 500_000  # stage two, from migration 0019
 FEE = 3_750
 WEBHOOK_KEY = "sk_test_" + "k" * 30
 

@@ -30,6 +30,46 @@ was checked live and what the result was. Say plainly when something is
 
 ---
 
+## 2026-11-11 — Athlete stages two and three; Supabase Storage
+**Commit(s):** `dd5d41a` (storage) and the commit that adds this entry.
+
+**Built:** the athlete verification of GDOC 4.4.3 / 5.2.5.
+- **Stage two** (₦5,000, `PRICE_ATHLETE_VERIFICATION_KOBO=500000`): photo plus career
+  history (required) and awards, no identity document. Approval shows "Under
+  verification". The existing `verification_requests` flow; migration 0019 drops the
+  document from its CHECK, and the photo upload refuses `kind=document`. Career
+  history and awards live on `identity.athletes`, saved at `PUT /v1/verification/details`
+  and locked while reviewed or approved.
+- **Stage three** (₦25,000, `PRICE_ATHLETE_STAGE3_KOBO=2500000`): identity document,
+  payment (`purpose: stage3_athlete`), then the LGA reviewer records the StatVest
+  assessment (at least three of ten measures, each range-checked) and approves, or
+  rejects with a reason and the athlete resubmits without paying again. Own tables
+  (`athlete_stage3_requests`, append-only `athlete_stage3_decisions` carrying the
+  metrics), `contexts/verification/stage3.py`, routes in `api/v1/athlete_stages.py`.
+  The document is purged 30 days after approval by the existing `documents` job.
+- The public profile returns `stage` (1/2/3), career history and awards from stage two,
+  and the assessment at stage three. PUB-01 shows them; the card's badge reads
+  "Under verification" or "Verified". New tokens `--verified`/`--under` (blue/amber).
+- Web: `/verify` (stage two), `/verify/stage-three`, `/pay?purpose=stage3_athlete`,
+  `/review` and `/review/stage-three` behind a stage switch on the Review tab.
+- `MEDIA_STORE=supabase` (`dd5d41a`): the S3 store generalised; Supabase Storage is
+  reached over its S3 endpoint with the same signing as R2.
+
+**Verified:** against the private local PostgreSQL: migration 0019 applies, migration
+safety clean; `test_athlete_stage3.py` (11) and every verification/payment test pass
+after updating the old 2,500-naira literals; the full suite's only failure is
+`TestMediaFindings`, the known sampling failure on this database. `npm run build`,
+typecheck, lint, and `check:render` with signed-in sessions on `/verify`,
+`/verify/stage-three`, `/review`, `/review/stage-three` and a stage-three PUB-01: all
+passed. The storage adapter is tested offline only; it has never reached a real
+Supabase bucket.
+
+**Not done / open:** guardian consent for under-18 athletes before stage two (GDOC
+BR-7.6); the StatVest webhook (figures are entered by hand); the coordinator's
+assisted cash payment is stage two only; the four-tab navigation is next.
+
+---
+
 ## 2026-11-11 — Live fixes: QR code, card downloads, photo picker
 **Commit(s):** `4beeb1c`; frontend sync `3a68d64`.
 

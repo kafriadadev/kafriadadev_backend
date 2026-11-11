@@ -133,7 +133,7 @@ def test_the_csv_carries_the_same_lines(client: TestClient, fake: FakeProvider) 
     assert "attachment" in got.headers["content-disposition"]
     lines = got.text.strip().splitlines()
     assert lines[0].startswith("date,reference,athlete")
-    assert any(reference in line and "In the sheet" in line and "2500.00" in line for line in lines[1:])
+    assert any(reference in line and "In the sheet" in line and "5000.00" in line for line in lines[1:])
 
 
 def test_a_name_cannot_become_a_spreadsheet_formula() -> None:

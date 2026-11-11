@@ -78,7 +78,12 @@ def upload(client: TestClient, who: Athlete, kind: str, data: bytes, *, content_
 def athlete_with_files(client: TestClient, name: str = "Verify") -> Athlete:
     who = new_athlete(name)
     upload(client, who, "photo", make_jpeg(orientation=6))
-    upload(client, who, "document", make_jpeg((600, 400), gps=False))
+    saved = client.put(
+        "/v1/verification/details",
+        json={"career_history": "Birnin Kudu United, 2022 to 2025.", "awards": "Top scorer 2024"},
+        headers=who.headers,
+    )
+    assert saved.status_code == 204, saved.text
     return who
 
 

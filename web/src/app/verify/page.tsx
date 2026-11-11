@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 
 import {
-  IconArrowRight, IconCamera, IconCash, IconCheck, IconCreditCard, IconIdBadge2, IconShieldCheck, IconUser, IconVarScreen,
+  IconArrowRight, IconCamera, IconCash, IconCheck, IconCreditCard, IconShieldCheck, IconUser, IconVarScreen,
 } from "@/components/icons";
 import { AthleteShell } from "@/components/ui/AthleteShell";
 import { Button } from "@/components/ui/Button";
@@ -15,11 +15,13 @@ import { Stepper } from "@/components/ui/Stepper";
 import { Iso } from "@/components/iso/Iso";
 import { varBooth } from "@/components/iso/scenes";
 import { SubmitButton } from "@/components/ui/SubmitButton";
-import { ApiError, getMe, getVerification, type FileStatus, type Me, type Verification } from "@/lib/api";
+import {
+  ApiError, getMe, getStageTwoDetails, getVerification, type FileStatus, type Me, type StageTwoDetails, type Verification,
+} from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatNaira } from "@/lib/money";
 import { sessionToken } from "@/lib/session";
-import { resubmitAction, uploadAction } from "./actions";
+import { resubmitAction, saveDetailsAction, uploadAction } from "./actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("verify"))("title") };
@@ -46,8 +48,9 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
 
   let me: Me;
   let v: Verification;
+  let details: StageTwoDetails;
   try {
-    [me, v] = await Promise.all([getMe(token), getVerification(token)]);
+    [me, v, details] = await Promise.all([getMe(token), getVerification(token), getStageTwoDetails(token)]);
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) redirect("/sign-in?ended=1");
     if (error instanceof ApiError && error.status === 404) {
@@ -88,9 +91,9 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
       ) : v.state === "escalated" ? (
         <Escalated t={t} v={v} />
       ) : v.state === "rejected" ? (
-        <Rejected t={t} v={v} />
+        <Rejected t={t} v={v} details={details} />
       ) : (
-        <Start t={t} v={v} me={me} withdrawn={v.state === "revoked"} />
+        <Start t={t} v={v} me={me} details={details} withdrawn={v.state === "revoked"} />
       )}
     </AthleteShell>
   );
@@ -109,7 +112,7 @@ function FileStatusPill({ t, status }: { t: T; status: FileStatus }) {
 
 /** The two files: a native file input each, so it works on every phone. */
 function UploadForm({ t, v }: { t: T; v: Verification }) {
-  const box = (name: "photo" | "document", label: string, hint: string, icon: React.ReactNode, status: FileStatus) => (
+  const box = (name: "photo", label: string, hint: string, icon: React.ReactNode, status: FileStatus) => (
     <div className={cn("rounded-card border-2 border-dashed p-4", status === "ready" ? "border-pitch" : "border-line-strong")}>
       <div className="flex items-start justify-between gap-3">
         <label htmlFor={name} className="flex items-center gap-2 font-bold">{icon}{label}</label>
@@ -128,16 +131,41 @@ function UploadForm({ t, v }: { t: T; v: Verification }) {
   return (
     <form id="upload" action={uploadAction} encType="multipart/form-data" className="scroll-mt-24 space-y-4">
       {box("photo", t("photo"), t("photoHint"), <IconCamera size={20} aria-hidden="true" />, v.photo)}
-      {box("document", t("document"), t("documentHint"), <IconIdBadge2 size={20} aria-hidden="true" />, v.document)}
       <SubmitButton variant="secondary" pendingLabel={t("uploading")}>{t("upload")}</SubmitButton>
       <p className="text-xs text-muted">{t("uploadNote")}</p>
     </form>
   );
 }
 
-function Start({ t, v, me, withdrawn }: { t: T; v: Verification; me: Me; withdrawn: boolean }) {
+/** Career history (required) and awards, saved before payment and locked while reviewed. */
+function DetailsForm({ t, details }: { t: T; details: StageTwoDetails }) {
+  const area = "mt-1 block min-h-28 w-full rounded-input border-2 border-line-strong bg-bg p-3 text-base";
+  return (
+    <form action={saveDetailsAction} className="space-y-4">
+      <div>
+        <label htmlFor="career_history" className="font-bold">{t("history")}</label>
+        <p id="career_history-hint" className="text-xs text-muted">{t("historyHint")}</p>
+        <textarea id="career_history" name="career_history" required maxLength={2000} aria-describedby="career_history-hint"
+          defaultValue={details.career_history ?? ""} disabled={!details.editable} className={area} />
+      </div>
+      <div>
+        <label htmlFor="awards" className="font-bold">{t("awards")}</label>
+        <p id="awards-hint" className="text-xs text-muted">{t("awardsHint")}</p>
+        <textarea id="awards" name="awards" maxLength={1000} aria-describedby="awards-hint"
+          defaultValue={details.awards ?? ""} disabled={!details.editable} className={area} />
+      </div>
+      {details.editable ? (
+        <SubmitButton variant="secondary" pendingLabel={t("savingDetails")}>{t("saveDetails")}</SubmitButton>
+      ) : (
+        <p className="text-xs text-muted">{t("detailsLocked")}</p>
+      )}
+    </form>
+  );
+}
+
+function Start({ t, v, me, details, withdrawn }: { t: T; v: Verification; me: Me; details: StageTwoDetails; withdrawn: boolean }) {
   const price = formatNaira(v.price_kobo);
-  const processing = [v.photo, v.document].some((s) => s === "uploaded" || s === "pending");
+  const processing = v.photo === "uploaded" || v.photo === "pending";
   const gets = t.raw("gets") as string[];
   return (
     <>
@@ -189,6 +217,10 @@ function Start({ t, v, me, withdrawn }: { t: T; v: Verification; me: Me; withdra
       <h2 className="mt-10 text-lg uppercase">{t("uploadTitle")}</h2>
       <div className="mt-3">
         <UploadForm t={t} v={v} />
+      </div>
+      <h2 className="mt-10 text-lg uppercase">{t("detailsTitle")}</h2>
+      <div className="mt-3">
+        <DetailsForm t={t} details={details} />
       </div>
       {processing ? (
         <p className="mt-4 text-muted">{t("processing")} <a href="/verify">{t("checkAgain")}</a></p>
@@ -246,7 +278,12 @@ function Approved({ t, me }: { t: T; me: Me }) {
     <>
       <PageHead eyebrow={t("eyebrow")} title={t("approvedTitle")} />
       <Notice signal="done" title={t("approvedLead")}
-        action={me.kuid ? <Button href={`/a/${encodeURIComponent(me.kuid)}`} iconAfter={<IconArrowRight size={20} aria-hidden="true" />}>{t("seeProfile")}</Button> : undefined}>
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button href="/verify/stage-three" iconAfter={<IconArrowRight size={20} aria-hidden="true" />}>{t("stageThreeCta")}</Button>
+            {me.kuid ? <Button href={`/a/${encodeURIComponent(me.kuid)}`} variant="secondary">{t("seeProfile")}</Button> : null}
+          </div>
+        }>
         <p>{t("approvedText")}</p>
       </Notice>
     </>
@@ -271,8 +308,8 @@ function Escalated({ t, v }: { t: T; v: Verification }) {
 }
 
 /** VER-05: a correctable problem. "You do not pay again" in bold, and the attempts left. */
-function Rejected({ t, v }: { t: T; v: Verification }) {
-  const ready = v.photo === "ready" && v.document === "ready";
+function Rejected({ t, v, details }: { t: T; v: Verification; details: StageTwoDetails }) {
+  const ready = v.photo === "ready";
   return (
     <>
       <PageHead eyebrow={t("eyebrow")} title={t("rejectedTitle")} />
@@ -285,6 +322,8 @@ function Rejected({ t, v }: { t: T; v: Verification }) {
       </Notice>
       <h2 className="mt-8 text-lg uppercase">{t("replace")}</h2>
       <div className="mt-3"><UploadForm t={t} v={v} /></div>
+      <h2 className="mt-8 text-lg uppercase">{t("detailsTitle")}</h2>
+      <div className="mt-3"><DetailsForm t={t} details={details} /></div>
       <form action={resubmitAction} className="mt-6 space-y-2">
         <SubmitButton disabled={!ready} pendingLabel={t("resubmitting")}>{t("resubmit")}</SubmitButton>
         {!ready ? <p className="text-xs text-muted">{t("resubmitNeed")}</p> : null}

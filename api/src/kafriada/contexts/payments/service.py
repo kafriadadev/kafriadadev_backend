@@ -44,6 +44,7 @@ from kafriada.contexts.payments.rules import (
     transition,
 )
 from kafriada.contexts.verification import service as verification
+from kafriada.contexts.verification import stage3 as athlete_stage3
 from kafriada.db.engine import money_transaction, transaction
 from kafriada.settings import get_settings
 
@@ -147,10 +148,16 @@ def start_payment(
                 "Please wait for us to contact you before paying again.",
                 code="under_review",
             )
-        if not verification.ready_for_payment(session, user_id):
-            # Paying for a review nobody can perform is a refund waiting to happen.
+        # Paying for a review nobody can perform is a refund waiting to happen.
+        if purpose is Purpose.STAGE3_ATHLETE:
+            if not athlete_stage3.ready_for_payment(session, user_id):
+                raise Refused(
+                    "Add your ID document first. We will bring you back here to pay.",
+                    code="no_submission",
+                )
+        elif not verification.ready_for_payment(session, user_id):
             raise Refused(
-                "Add your photo and your ID document first. We will bring you back here to pay.",
+                "Add your photo and career history first. We will bring you back here to pay.",
                 code="no_submission",
             )
         payment_id = session.execute(
@@ -439,9 +446,16 @@ def start_payment_on_behalf(
                 "Please wait for us to contact you before paying again.",
                 code="under_review",
             )
-        if not verification.ready_for_payment(session, target.athlete_user_id):
+        ready = (
+            athlete_stage3.ready_for_payment(session, target.athlete_user_id)
+            if purpose is Purpose.STAGE3_ATHLETE
+            else verification.ready_for_payment(session, target.athlete_user_id)
+        )
+        if not ready:
             raise Refused(
-                "This athlete has not uploaded a photo and ID document yet.",
+                "This athlete has not uploaded an ID document yet."
+                if purpose is Purpose.STAGE3_ATHLETE
+                else "This athlete has not added a photo and career history yet.",
                 code="no_submission",
             )
 

@@ -88,7 +88,7 @@ def test_an_export_carries_the_record_and_never_the_password(client: TestClient,
     data = got.json()
     assert data["athlete"]["kuid"] == who.kuid and data["athlete"]["date_of_birth"]
     assert [p["reference"] for p in data["payments"]] == [reference]
-    assert {m["kind"] for m in data["photos_and_documents"]} == {"photo", "document"}
+    assert {m["kind"] for m in data["photos_and_documents"]} == {"photo"}
     assert "password" not in got.text and "token" not in got.text.lower()
 
     (row,) = sql("SELECT kind, received_via FROM ops.data_requests WHERE user_id = :u", u=who.user_id)

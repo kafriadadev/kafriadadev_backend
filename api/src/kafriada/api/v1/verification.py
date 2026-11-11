@@ -217,6 +217,8 @@ class CaseResponse(BaseModel):
     paid_kobo: int | None
     paid_at: datetime | None
     waiting: int
+    career_history: str | None = None
+    awards: str | None = None
 
 
 class RejectRequest(BaseModel):

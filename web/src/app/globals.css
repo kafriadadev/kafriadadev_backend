@@ -27,6 +27,10 @@
   --color-on-warn: var(--on-warn);
   --color-check: var(--check);
   --color-check-bg: var(--check-bg);
+  --color-verified: var(--verified);
+  --color-verified-bg: var(--verified-bg);
+  --color-under: var(--under);
+  --color-under-bg: var(--under-bg);
   --color-chalk: var(--chalk);
   --color-boot: var(--boot);
   --color-scoreboard: var(--scoreboard);

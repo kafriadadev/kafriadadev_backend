@@ -1,10 +1,13 @@
-"""Verification: an athlete's photo and document, a payment, and a reviewer's decision.
+"""Verification stage two: an athlete's photo, a payment, and a reviewer's decision.
+
+Stage three (identity document and assessment) is :mod:`.stage3`. Migration 0019
+dropped the document from this stage; a request made before then may still carry one.
 
 The state machine and why it has the shape it has are in migration 0007. This module
 is the only thing that moves a request along it, and the rules that are policy — not
 merely structure — live here, **in the service, never in a screen**:
 
-* Nothing reaches a reviewer without both files re-encoded and the payment settled.
+* Nothing reaches a reviewer without the photo re-encoded and the payment settled.
 * **A reviewer never decides on their own record.** The case is hidden from them, and
   the action refuses server-side even if they somehow name it. (The second half of the
   rule — an athlete of a club the reviewer administers — needs clubs, which arrive with
@@ -69,10 +72,11 @@ EMAIL_SUBJECTS = {
 class Refused(Exception):
     """The action cannot be taken, and the person can be told why."""
 
-    def __init__(self, message: str, *, code: str) -> None:
+    def __init__(self, message: str, *, code: str, field: str | None = None) -> None:
         super().__init__(message)
         self.message = message
         self.code = code
+        self.field = field
 
 
 class NotFound(Exception):
@@ -117,6 +121,8 @@ def overview(user_id: UUID) -> Overview | None:
                 """
                 SELECT v.id, v.status, v.attempt, v.submitted_at,
                        pm.status AS photo, dm.status AS document,
+                       (SELECT career_history IS NOT NULL FROM identity.athletes
+                         WHERE id = v.athlete_id) AS has_history,
                        p.expected_kobo AS paid_kobo, p.updated_at AS paid_at
                   FROM identity.verification_requests v
                   LEFT JOIN identity.media_files pm ON pm.id = v.photo_media_id
@@ -150,7 +156,7 @@ def overview(user_id: UUID) -> Overview | None:
         paid_amount_kobo=row.paid_kobo,
         paid_at=row.paid_at if row.paid_kobo is not None else None,
         can_replace=replaceable,
-        ready_to_pay=row.status == "draft" and row.photo == "ready" and row.document == "ready",
+        ready_to_pay=row.status == "draft" and row.photo == "ready" and row.has_history,
         price_kobo=price,
     )
 
@@ -163,6 +169,8 @@ def begin_upload(
         athlete_id = _athlete_id(session, user_id)
     if athlete_id is None:
         raise Refused("Only a registered athlete can be verified.", code="no_athlete")
+    if kind != "photo":
+        raise Refused("Your identity document is added at stage three.", code="stage_three")
 
     # Refuse before a slot exists, so a locked request leaves no orphan file row.
     with transaction() as session:
@@ -255,8 +263,8 @@ def resubmit(user_id: UUID) -> None:
             raise Refused("There is nothing to send again.", code="not_rejected")
         if row.attempt >= MAX_ATTEMPTS:  # unreachable while escalation works; belt and braces
             raise Refused("Your coordinator will help you in person.", code="escalated")
-        if row.photo != "ready" or row.document != "ready":
-            raise Refused("Add both files first, and wait until they are ready.", code="files_not_ready")
+        if row.photo != "ready":
+            raise Refused("Add your photo first, and wait until it is ready.", code="files_not_ready")
         session.execute(
             text(
                 "UPDATE identity.verification_requests SET status = 'under_review', "
@@ -275,7 +283,7 @@ def resubmit(user_id: UUID) -> None:
 
 
 def ready_for_payment(session: Session, user_id: UUID) -> bool:
-    """Does the athlete have a draft with both files re-encoded? (Read by payment start.)"""
+    """Does the athlete have a draft with a re-encoded photo? (Read by payment start.)"""
     return bool(
         session.execute(
             text(
@@ -284,8 +292,8 @@ def ready_for_payment(session: Session, user_id: UUID) -> bool:
                     SELECT 1 FROM identity.verification_requests v
                       JOIN identity.athletes a ON a.id = v.athlete_id
                       JOIN identity.media_files pm ON pm.id = v.photo_media_id AND pm.status = 'ready'
-                      JOIN identity.media_files dm ON dm.id = v.document_media_id AND dm.status = 'ready'
                      WHERE a.user_id = :u AND v.status = 'draft'
+                       AND a.career_history IS NOT NULL
                 )
                 """
             ),
@@ -321,7 +329,7 @@ def mark_paid(session: Session, payment_id: UUID) -> UUID | None:
                -- paid for someone else, or paid for oneself
                AND v.athlete_id = COALESCE(pay.on_behalf_of, payer.id)
                AND v.status = 'draft'
-               AND v.photo_media_id IS NOT NULL AND v.document_media_id IS NOT NULL
+               AND v.photo_media_id IS NOT NULL
             RETURNING v.id
             """
         ),
@@ -364,12 +372,14 @@ class Case:
     paid_kobo: int | None
     paid_at: datetime | None
     waiting: int  # how many are in this queue
+    career_history: str | None = None
+    awards: str | None = None
 
 
 _CASE_SQL = """
     SELECT v.id, v.status, v.attempt, v.submitted_at, v.photo_media_id, v.document_media_id,
            a.id AS athlete_id, a.user_id AS athlete_user_id, a.kuid, a.date_of_birth,
-           a.current_lga_id, u.full_name,
+           a.current_lga_id, u.full_name, a.career_history, a.awards,
            pm.status AS photo, dm.status AS document,
            p.expected_kobo AS paid_kobo, p.updated_at AS paid_at
       FROM identity.verification_requests v
@@ -417,7 +427,6 @@ def queue(reviewer: Principal, lga_id: str) -> list[QueueItem]:
                   JOIN identity.athletes a ON a.id = v.athlete_id
                   JOIN ops.users u ON u.id = a.user_id
                   JOIN identity.media_files pm ON pm.id = v.photo_media_id AND pm.status = 'ready'
-                  JOIN identity.media_files dm ON dm.id = v.document_media_id AND dm.status = 'ready'
                  WHERE v.status = 'under_review' AND a.current_lga_id = :lga
                    AND a.user_id <> :me
                  ORDER BY v.submitted_at
@@ -456,6 +465,8 @@ def case(reviewer: Principal, lga_id: str, request_id: UUID) -> Case:
         paid_kobo=row.paid_kobo,
         paid_at=row.paid_at,
         waiting=waiting,
+        career_history=row.career_history,
+        awards=row.awards,
     )
 
 
@@ -488,7 +499,7 @@ def _decide(
         row = _visible_case(session, reviewer, lga_id, request_id, lock=True)
         if row.status != "under_review":
             raise Refused("This case is no longer waiting for a decision.", code="not_waiting")
-        if row.photo != "ready" or row.document != "ready":
+        if row.photo != "ready" or row.document not in (None, "ready"):
             # Never decide on a file the reviewer cannot see.
             raise Refused("The files for this case are not ready to be seen.", code="files_not_ready")
 
@@ -710,3 +721,71 @@ def public_photo(kuid: str, *, store: ObjectStore | None = None) -> bytes | None
             {"k": kuid},
         ).scalar_one_or_none()
     return media.read_derivative(media_id, store=store) if media_id else None
+
+
+# ---------------------------------------------------------------------------
+# Stage two's profile details: career history and awards
+# ---------------------------------------------------------------------------
+MAX_HISTORY_CHARS = 2_000
+MAX_AWARDS_CHARS = 1_000
+
+
+@dataclass(frozen=True, slots=True)
+class StageTwoDetails:
+    career_history: str | None
+    awards: str | None
+    editable: bool
+
+
+def stage_two_details(user_id: UUID) -> StageTwoDetails | None:
+    with transaction() as session:
+        row = session.execute(
+            text(
+                """
+                SELECT a.career_history, a.awards,
+                       (SELECT v.status FROM identity.verification_requests v
+                         WHERE v.athlete_id = a.id AND v.status <> 'revoked') AS status
+                  FROM identity.athletes a WHERE a.user_id = :u
+                """
+            ),
+            {"u": user_id},
+        ).one_or_none()
+    if row is None:
+        return None
+    return StageTwoDetails(row.career_history, row.awards, row.status in (None, "draft", "rejected"))
+
+
+def save_stage_two_details(user_id: UUID, career_history: str, awards: str) -> None:
+    """Saved before review and shown on the public profile once stage two is approved.
+
+    Locked while a reviewer looks and after approval, so what the public sees is what
+    was checked.
+    """
+    history = career_history.strip()
+    award_text = awards.strip()
+    if not history:
+        raise Refused("Add your career history: the teams you have played for, and when.",
+                      code="invalid", field="career_history")
+    if len(history) > MAX_HISTORY_CHARS:
+        raise Refused(f"Keep your career history under {MAX_HISTORY_CHARS} characters.",
+                      code="invalid", field="career_history")
+    if len(award_text) > MAX_AWARDS_CHARS:
+        raise Refused(f"Keep your awards under {MAX_AWARDS_CHARS} characters.",
+                      code="invalid", field="awards")
+    with transaction() as session:
+        athlete_id = _athlete_id(session, user_id)
+        if athlete_id is None:
+            raise Refused("Only a registered athlete can be verified.", code="no_athlete")
+        status = session.execute(
+            text(
+                "SELECT status FROM identity.verification_requests "
+                "WHERE athlete_id = :a AND status <> 'revoked' FOR UPDATE"
+            ),
+            {"a": athlete_id},
+        ).scalar_one_or_none()
+        if status in _NOT_EDITABLE:
+            raise Refused(_NOT_EDITABLE[status], code="not_editable")
+        session.execute(
+            text("UPDATE identity.athletes SET career_history = :h, awards = :w WHERE id = :a"),
+            {"h": history, "w": award_text or None, "a": athlete_id},
+        )

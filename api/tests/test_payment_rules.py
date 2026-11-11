@@ -34,7 +34,7 @@ from kafriada.contexts.payments.rules import (
 )
 from kafriada.settings import Settings
 
-ATHLETE_PRICE = 250_000  # 2,500 naira
+ATHLETE_PRICE = 500_000  # stage two, 5,000 naira
 CLUB_PRICE = 500_000  # 5,000 naira, the pilot price
 
 
@@ -204,8 +204,8 @@ class TestDecision:
 
     def test_an_athlete_payment_cannot_buy_a_club_badge(self) -> None:
         """Right currency, right status, a perfectly good payment — for the wrong
-        product. Cheaper by 1,250,000 kobo, and must not approve."""
-        decision = decide(_event(amount_kobo=ATHLETE_PRICE), expected_kobo=CLUB_PRICE)
+        product at its full price, and must not approve."""
+        decision = decide(_event(amount_kobo=ATHLETE_PRICE), expected_kobo=1_500_000)
         assert decision.verdict is Verdict.FREEZE
 
     @pytest.mark.parametrize("delta", [-250_000, -1_000, -1, 1, 1_000, 250_000])

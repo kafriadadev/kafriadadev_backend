@@ -50,6 +50,7 @@ from kafriada.contexts.access import service as access
 from kafriada.contexts.audit import service as audit
 from kafriada.contexts.identity import kuid as kuid_mod
 from kafriada.contexts.identity import profile
+from kafriada.contexts.verification import stage3 as athlete_stage3
 from kafriada.db.engine import transaction
 from kafriada.security.passwords import get_password_service, password_policy_error
 from kafriada.settings import get_settings
@@ -510,6 +511,12 @@ class PublicProfile:
     photo_url: str | None
     # An approved badge was later taken back. Shown so nobody trusts a stale card.
     verification_withdrawn: bool = False
+    # 1 registered, 2 approved at stage two ("Under verification"), 3 verified.
+    stage: int = 1
+    career_history: str | None = None
+    awards: str | None = None
+    # The StatVest assessment, at stage three only: measure key -> value.
+    metrics: dict[str, str] | None = None
 
 
 def get_public_profile(kuid_text: str) -> PublicProfile | None:
@@ -523,7 +530,11 @@ def get_public_profile(kuid_text: str) -> PublicProfile | None:
         row = session.execute(
             text(
                 """
-                SELECT a.kuid, a.sport, a.playing_position, a.date_of_birth,
+                SELECT a.id, a.kuid, a.sport, a.playing_position, a.date_of_birth,
+                       a.career_history, a.awards,
+                       EXISTS (SELECT 1 FROM identity.athlete_stage3_requests s
+                                WHERE s.athlete_id = a.id AND s.status = 'approved')
+                           AS stage_three,
                        a.kuid_year, u.full_name,
                        lga.name AS lga_name, st.name AS state_name,
                        EXISTS (SELECT 1 FROM identity.verification_requests v
@@ -544,9 +555,10 @@ def get_public_profile(kuid_text: str) -> PublicProfile | None:
             ),
             {"kuid": str(parsed)},
         ).mappings().one_or_none()
-
-    if row is None:
-        return None
+        if row is None:
+            return None
+        stage = 3 if row["is_verified"] and row["stage_three"] else 2 if row["is_verified"] else 1
+        metrics = athlete_stage3.public_metrics(session, row["id"]) if stage == 3 else None
 
     return PublicProfile(
         kuid=row["kuid"],
@@ -562,6 +574,11 @@ def get_public_profile(kuid_text: str) -> PublicProfile | None:
         # nothing else — never a bucket URL, which would be a way round the paywall.
         photo_url=f"/v1/public/athletes/{row['kuid']}/photo" if row["has_photo"] else None,
         verification_withdrawn=row["was_revoked"] and not row["is_verified"],
+        stage=stage,
+        # Shown from stage two, the stage that asks for them.
+        career_history=row["career_history"] if stage >= 2 else None,
+        awards=row["awards"] if stage >= 2 else None,
+        metrics=metrics,
     )
 
 

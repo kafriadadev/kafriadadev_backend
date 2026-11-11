@@ -47,6 +47,7 @@ from kafriada.contexts.payments.rules import (
     transition,
 )
 from kafriada.contexts.verification import service as verification
+from kafriada.contexts.verification import stage3 as athlete_stage3
 from kafriada.db.engine import money_transaction
 from kafriada.outbox.service import queue_notification
 
@@ -158,6 +159,7 @@ def settle_charge(
                     )
                 moved = (
                     verification.mark_paid(session, payment_id) is not None
+                    or athlete_stage3.mark_paid(session, payment_id) is not None
                     or club_verification.mark_paid(session, payment_id) is not None
                     or club_stage3.mark_paid(session, payment_id) is not None
                 )

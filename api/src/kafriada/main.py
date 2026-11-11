@@ -158,6 +158,7 @@ def _install_routes(app: FastAPI) -> None:
     """
     from kafriada.api.v1 import (
         admin,
+        athlete_stages,
         athletes,
         club_stage3,
         club_verification,
@@ -175,6 +176,7 @@ def _install_routes(app: FastAPI) -> None:
     app.include_router(admin.router, prefix="/v1")
     app.include_router(payments.router, prefix="/v1")
     app.include_router(verification.router, prefix="/v1")
+    app.include_router(athlete_stages.router, prefix="/v1")
     app.include_router(clubs.router, prefix="/v1")
     app.include_router(club_verification.router, prefix="/v1")
     app.include_router(club_stage3.router, prefix="/v1")

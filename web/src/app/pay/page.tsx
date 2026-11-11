@@ -9,7 +9,10 @@ import { Notice } from "@/components/ui/Notice";
 import { PageHead } from "@/components/ui/Page";
 import { Stepper } from "@/components/ui/Stepper";
 import { SubmitButton } from "@/components/ui/SubmitButton";
-import { ApiError, getMe, getPayment, getPaymentQuote, getVerification, type Payment, type PaymentQuote } from "@/lib/api";
+import {
+  ApiError, getMe, getPayment, getPaymentQuote, getStageThree, getVerification,
+  type AthletePurpose, type Payment, type PaymentQuote,
+} from "@/lib/api";
 import { formatNaira } from "@/lib/money";
 import { sessionToken } from "@/lib/session";
 import { startPaymentAction } from "./actions";
@@ -40,6 +43,9 @@ export default async function PayPage({ searchParams }: { searchParams: Promise<
   const tv = await getTranslations("verify");
   const params = await searchParams;
   const reference = one(params.reference);
+  // Stage two by default; stage three is asked for by name.
+  const purpose: AthletePurpose = one(params.purpose) === "stage3_athlete" ? "stage3_athlete" : "stage2_athlete";
+  const back = purpose === "stage3_athlete" ? "/verify/stage-three" : "/verify";
   const token = await sessionToken();
   if (!token) redirect("/sign-in");
 
@@ -47,12 +53,12 @@ export default async function PayPage({ searchParams }: { searchParams: Promise<
   let body: React.ReactNode;
   try {
     kuid = (await getMe(token)).kuid;
-    body = reference ? await returned(t, token, reference) : await start(t, token, one(params.error));
+    body = reference ? await returned(t, token, reference) : await start(t, token, one(params.error), purpose, back);
   } catch (caught) {
     if (caught instanceof ApiError && caught.status === 401) redirect("/sign-in?ended=1");
     throw caught;
   }
-  const steps = tv.raw("steps") as string[];
+  const steps = (purpose === "stage3_athlete" ? (await getTranslations("stage3")).raw("steps") : tv.raw("steps")) as string[];
   return (
     <AthleteShell current="verify" kuid={kuid}>
       <div className="mb-6">
@@ -63,14 +69,16 @@ export default async function PayPage({ searchParams }: { searchParams: Promise<
   );
 }
 
-async function start(t: T, token: string, error: string) {
+async function start(t: T, token: string, error: string, purpose: AthletePurpose, back: string) {
   let quote: PaymentQuote | null = null;
   let problem = error;
   try {
-    quote = await getPaymentQuote(token);
+    quote = await getPaymentQuote(token, purpose);
     // Nothing to pay for until there is something to review; the API would refuse anyway.
-    const verification = await getVerification(token);
-    if (!quote.already_paid && !verification.ready_to_pay) redirect("/verify");
+    const ready = purpose === "stage3_athlete"
+      ? (await getStageThree(token)).ready_to_pay
+      : (await getVerification(token)).ready_to_pay;
+    if (!quote.already_paid && !ready) redirect(back);
   } catch (caught) {
     if (!(caught instanceof ApiError) || caught.status === 401) throw caught;
     problem = problem || caught.message;
@@ -78,7 +86,7 @@ async function start(t: T, token: string, error: string) {
 
   return (
     <>
-      <PageHead back={{ href: "/verify", label: t("back") }} eyebrow={t("eyebrow")} title={t("title")} />
+      <PageHead back={{ href: back, label: t("back") }} eyebrow={t("eyebrow")} title={t("title")} />
       {problem ? <Notice signal="red" title={t("error")} className="mb-6"><p>{problem}</p></Notice> : null}
       {quote ? (
         <section aria-labelledby="due" className="overflow-hidden rounded-card border border-line">
@@ -94,6 +102,7 @@ async function start(t: T, token: string, error: string) {
               <Notice signal="done" title={t("alreadyPaid")} />
             ) : (
               <form action={startPaymentAction} className="space-y-3">
+                <input type="hidden" name="purpose" value={purpose} />
                 <SubmitButton pendingLabel={t("pending")} icon={<IconLock size={20} aria-hidden="true" />}>{t("submit")}</SubmitButton>
                 <p className="text-xs text-muted">{t("leave")}</p>
               </form>

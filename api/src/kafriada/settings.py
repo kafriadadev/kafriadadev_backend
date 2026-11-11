@@ -157,7 +157,9 @@ class Settings(BaseSettings):
 
     # -- Money ------------------------------------------------------------
     # Prices in kobo. Never naira, never a float. 250_000 kobo = 2,500 naira.
-    price_athlete_verification_kobo: int = Field(default=250_000, ge=1)
+    # Athlete stage two (photo and profile) and stage three (identity and assessment).
+    price_athlete_verification_kobo: int = Field(default=500_000, ge=1)
+    price_athlete_stage3_kobo: int = Field(default=2_500_000, ge=1)
     # Club stage two: 5,000 naira during the pilot, 15,000 after it (GDOC 5.10). Set
     # PRICE_CLUB_VERIFICATION_KOBO=1500000 when the pilot ends.
     price_club_verification_kobo: int = Field(default=500_000, ge=1)

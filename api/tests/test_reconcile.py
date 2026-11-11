@@ -56,7 +56,7 @@ def payment(payer: Athlete, *, status: str = "pending", age_minutes: int = 30) -
         session.execute(
             text(
                 "INSERT INTO money.payments (reference, purpose, expected_kobo, status, paid_by, created_at) "
-                "VALUES (:r, :p, 250000, :s, :u, now() - make_interval(mins => :age))"
+                "VALUES (:r, :p, 500000, :s, :u, now() - make_interval(mins => :age))"
             ),
             {"r": ref, "p": Purpose.STAGE2_ATHLETE.value, "s": status, "u": payer.user_id, "age": age_minutes},
         )

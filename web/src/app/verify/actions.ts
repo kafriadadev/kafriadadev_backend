@@ -2,10 +2,10 @@
 
 import { redirect } from "next/navigation";
 
-import { ApiError, resubmitVerification, uploadFile } from "@/lib/api";
+import { ApiError, resubmitVerification, saveStageTwoDetails, uploadFile } from "@/lib/api";
 import { clientMeta, sessionToken } from "@/lib/session";
 
-const KINDS = ["photo", "document"] as const;
+const KINDS = ["photo"] as const;
 
 /**
  * Add the photo and/or the document (VER-02), as a plain multipart form POST.
@@ -35,7 +35,7 @@ export async function uploadAction(formData: FormData): Promise<void> {
     }
     throw error;
   }
-  redirect(sent ? "/verify?saved=1" : `/verify?error=${encodeURIComponent("Choose a photo or a document to add.")}`);
+  redirect(sent ? "/verify?saved=1" : `/verify?error=${encodeURIComponent("Choose a photo to add.")}`);
 }
 
 /** Send a rejected verification back. The payment already made still covers it. */
@@ -52,4 +52,24 @@ export async function resubmitAction(): Promise<void> {
     throw error;
   }
   redirect("/verify");
+}
+
+/** Stage two's career history and awards. */
+export async function saveDetailsAction(formData: FormData): Promise<void> {
+  const token = await sessionToken();
+  if (!token) redirect("/sign-in");
+  const text = (name: string): string => {
+    const value = formData.get(name);
+    return typeof value === "string" ? value : "";
+  };
+  try {
+    await saveStageTwoDetails(token, { career_history: text("career_history"), awards: text("awards") }, await clientMeta());
+  } catch (error) {
+    if (error instanceof ApiError) {
+      if (error.status === 401) redirect("/sign-in?ended=1");
+      redirect(`/verify?error=${encodeURIComponent(error.message)}`);
+    }
+    throw error;
+  }
+  redirect("/verify?saved=1");
 }

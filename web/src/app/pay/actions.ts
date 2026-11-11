@@ -13,17 +13,18 @@ import { clientMeta, sessionToken } from "@/lib/session";
  * Nothing on this side decides that anything was paid. When they come back the
  * screen reads our own record, which only the signed webhook can change.
  */
-export async function startPaymentAction(): Promise<void> {
+export async function startPaymentAction(formData: FormData): Promise<void> {
   const token = await sessionToken();
   if (!token) redirect("/sign-in");
+  const purpose = formData.get("purpose") === "stage3_athlete" ? "stage3_athlete" : "stage2_athlete";
 
   let started;
   try {
-    started = await startPayment(token, await clientMeta());
+    started = await startPayment(token, await clientMeta(), purpose);
   } catch (error) {
     if (error instanceof ApiError) {
       if (error.status === 401) redirect("/sign-in?ended=1");
-      redirect(`/pay?error=${encodeURIComponent(error.message)}`);
+      redirect(`/pay?purpose=${purpose}&error=${encodeURIComponent(error.message)}`);
     }
     throw error;
   }

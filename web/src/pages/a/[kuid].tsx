@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { WithKuids } from "@/components/ui/Kuid";
 import { PageState } from "@/components/ui/PageState";
 import { PlayerCard } from "@/components/ui/PlayerCard";
-import { getProfile, isUnreachable, type PublicProfile } from "@/lib/api";
+import { getAssessmentMeasures, getProfile, isUnreachable, type Measure, type PublicProfile } from "@/lib/api";
 
 /**
  * The public profile (PUB-01): where a scanned QR lands. The only screen a
@@ -25,7 +25,7 @@ import { getProfile, isUnreachable, type PublicProfile } from "@/lib/api";
 // type check does not list it, and `runtime` keeps that check satisfied.
 export const config = { runtime: "nodejs", unstable_runtimeJS: false };
 
-type Props = { profile: PublicProfile | null; origin: string };
+type Props = { profile: PublicProfile | null; origin: string; measures: Measure[] };
 
 export const getServerSideProps: GetServerSideProps<Props> = async ({ params, query, req, res }) => {
   const kuid = String(params?.kuid ?? "");
@@ -44,13 +44,22 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({ params, qu
     // the register by guessing.
   }
   if (!profile) res.statusCode = 404;
+  // Labels for the assessment, only when there is one to show.
+  let measures: Measure[] = [];
+  if (profile?.metrics) {
+    try {
+      measures = await getAssessmentMeasures();
+    } catch {
+      measures = [];
+    }
+  }
   // Matches the 60-second edge cache the architecture assumes; the query string
   // (the signature) is part of the cache key.
   res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
-  return { props: { profile, origin } };
+  return { props: { profile, origin, measures } };
 };
 
-export default function ProfilePage({ profile, origin }: Props) {
+export default function ProfilePage({ profile, origin, measures }: Props) {
   const t = translator();
   if (!profile) {
     return (
@@ -72,7 +81,13 @@ export default function ProfilePage({ profile, origin }: Props) {
   const details = [p.playing_position, p.lga_name, p.state_name].filter(Boolean).join(", ");
   const description = t("profile.metaDescription", { name: p.full_name, details, year: p.registered_year });
   const title = `${p.full_name} · ${p.kuid}`;
-  const identity = p.is_verified ? t("profile.checked") : p.verification_withdrawn ? t("profile.withdrawn") : t("profile.notChecked");
+  const stage = p.stage ?? (p.is_verified ? 2 : 1);
+  const identity = stage >= 2
+    ? `${t(`stages.${stage}`)} · ${t("stages.label", { n: stage })}`
+    : p.verification_withdrawn ? t("profile.withdrawn") : t("profile.notChecked");
+  const metrics = p.metrics
+    ? measures.filter((m) => p.metrics?.[m.key] !== undefined).map((m) => [m.label, `${p.metrics?.[m.key]} ${m.unit}`])
+    : [];
 
   return (
     <PublicDocument
@@ -106,7 +121,7 @@ export default function ProfilePage({ profile, origin }: Props) {
               verified: p.is_verified,
               photoSrc: p.is_verified && p.photo_url ? `/photo/${k}` : null,
             }}
-            labels={{ idLabel: t("ui.idLabel"), verified: t("ui.verified"), photoAlt: t("ui.photoAlt", { name: p.full_name }), noPhoto: t("ui.noPhoto") }}
+            labels={{ idLabel: t("ui.idLabel"), verified: stage >= 2 ? t(`stages.${stage}`) : t("ui.verified"), photoAlt: t("ui.photoAlt", { name: p.full_name }), noPhoto: t("ui.noPhoto") }}
           />
 
           {/* Directly under the photo: is this real, and is this the person? */}
@@ -144,6 +159,35 @@ export default function ProfilePage({ profile, origin }: Props) {
               </div>
             ))}
           </dl>
+          {p.career_history || p.awards ? (
+            <div className="mt-6 space-y-4">
+              {p.career_history ? (
+                <div>
+                  <h2 className="text-xs font-bold uppercase tracking-[0.1em] text-muted">{t("stages.history")}</h2>
+                  <p className="mt-1 whitespace-pre-line">{p.career_history}</p>
+                </div>
+              ) : null}
+              {p.awards ? (
+                <div>
+                  <h2 className="text-xs font-bold uppercase tracking-[0.1em] text-muted">{t("stages.awards")}</h2>
+                  <p className="mt-1 whitespace-pre-line">{p.awards}</p>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+          {metrics.length ? (
+            <section aria-labelledby="assessment" className="mt-6">
+              <h2 id="assessment" className="text-xs font-bold uppercase tracking-[0.1em] text-muted">{t("stages.assessment")}</h2>
+              <dl className="mt-2 grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line bg-line">
+                {metrics.map(([label, value]) => (
+                  <div key={label} className="bg-bg p-3">
+                    <dt className="text-xs text-muted">{label}</dt>
+                    <dd className="mt-1 font-bold">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ) : null}
           <p className="mt-6 text-xs text-muted">{t("profile.privacy")}</p>
           <div className="mt-8">
             <Button href="/register" size="lg" block iconAfter={<IconArrowRight size={20} aria-hidden="true" />}>{t("profile.cta")}</Button>

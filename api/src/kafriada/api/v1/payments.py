@@ -67,7 +67,7 @@ class QuoteResponse(BaseModel):
 class StartRequest(BaseModel):
     # Required, and only the athlete's own price is offered here. Required also
     # means an empty probe is refused before it can start a real checkout.
-    purpose: Literal["stage2_athlete"]
+    purpose: Literal["stage2_athlete", "stage3_athlete"]
 
 
 class StartResponse(BaseModel):
@@ -90,9 +90,11 @@ class PaymentResponse(BaseModel):
     dependencies=[Requires("payment.initiate_self")],
     summary="What verification costs, for the caller's own record",
 )
-def quote(request: Request) -> QuoteResponse:
+def quote(
+    request: Request, purpose: Literal["stage2_athlete", "stage3_athlete"] = "stage2_athlete"
+) -> QuoteResponse:
     try:
-        priced = service.quote(current_principal(request).user_id, Purpose.STAGE2_ATHLETE)
+        priced = service.quote(current_principal(request).user_id, Purpose(purpose))
     except service.Refused as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

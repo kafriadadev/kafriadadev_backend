@@ -110,6 +110,11 @@ class PublicProfileResponse(BaseModel):
     # Whether the link carried a signature we issued. It proves the QR code came
     # from KAFRIADA — not that the person holding the card is the person shown.
     issued_by_kafriada: bool
+    # 1 registered, 2 "Under verification", 3 "Verified".
+    stage: int = 1
+    career_history: str | None = None
+    awards: str | None = None
+    metrics: dict[str, str] | None = None
 
 
 class LgaOption(BaseModel):
@@ -310,6 +315,10 @@ def public_profile(kuid: str, s: str | None = None) -> PublicProfileResponse:
         photo_url=profile.photo_url if profile.is_verified else None,
         verification_withdrawn=profile.verification_withdrawn,
         issued_by_kafriada=signature.valid,
+        stage=profile.stage,
+        career_history=profile.career_history,
+        awards=profile.awards,
+        metrics=profile.metrics,
     )
 
 

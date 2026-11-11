@@ -39,7 +39,7 @@ pytestmark = [
 ]
 
 PASSWORD = "a long test passphrase"
-GROSS = 250_000
+GROSS = 500_000
 
 
 @pytest.fixture(scope="module")

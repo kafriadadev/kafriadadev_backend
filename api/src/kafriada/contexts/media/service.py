@@ -339,6 +339,13 @@ def purge_expired_documents(days: int = 30, *, store: ObjectStore | None = None)
                    AND v.status IN ('approved', 'revoked', 'escalated')
                    AND v.decided_at < now() - make_interval(days => :days)
                 UNION
+                SELECT m.id, m.original_key, m.derivative_key
+                  FROM identity.media_files m
+                  JOIN identity.athlete_stage3_requests r ON r.document_media_id = m.id
+                 WHERE m.kind = 'document' AND m.deleted_at IS NULL
+                   AND r.status = 'approved'
+                   AND r.decided_at < now() - make_interval(days => :days)
+                UNION
                 -- Anything left behind by an erasure whose store was unreachable at the time.
                 SELECT m.id, m.original_key, m.derivative_key
                   FROM identity.media_files m

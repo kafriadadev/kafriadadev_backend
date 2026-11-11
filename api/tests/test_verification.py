@@ -114,7 +114,7 @@ def sms_to(who) -> list[str]:  # type: ignore[no-untyped-def]
 
 
 class TestGettingIntoTheQueue:
-    def test_no_payment_can_start_before_both_files_are_ready(self, client: TestClient, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    def test_no_payment_can_start_before_the_photo_and_career_history(self, client: TestClient, monkeypatch) -> None:  # type: ignore[no-untyped-def]
         from kafriada.contexts.payments import service as payments
         from kafriada.contexts.payments.provider import FakeProvider
 
@@ -124,11 +124,32 @@ class TestGettingIntoTheQueue:
         assert client.post("/v1/payments", json=body, headers=who.headers).status_code == 409
 
         upload(client, who, "photo", make_jpeg())
-        assert client.post("/v1/payments", json=body, headers=who.headers).status_code == 409  # no document
+        assert client.post("/v1/payments", json=body, headers=who.headers).status_code == 409  # no history
 
-        upload(client, who, "document", make_jpeg(gps=False))
+        refused = client.put("/v1/verification/details", json={"career_history": "  "}, headers=who.headers)
+        assert refused.status_code == 422 and refused.json()["error"]["message"]["field"] == "career_history"
+        saved = client.put("/v1/verification/details", json={"career_history": "Dutse FC, 2023."},
+                           headers=who.headers)
+        assert saved.status_code == 204
         assert client.get("/v1/verification", headers=who.headers).json()["ready_to_pay"] is True
         assert client.post("/v1/payments", json=body, headers=who.headers).status_code == 201
+
+    def test_the_identity_document_belongs_to_stage_three(self, client: TestClient) -> None:
+        who = new_athlete("DocAtTwo")
+        refused = client.post(
+            "/v1/verification/uploads",
+            json={"kind": "document", "content_type": "image/jpeg", "size_bytes": 100},
+            headers=who.headers,
+        )
+        assert refused.status_code == 409
+        assert "stage three" in refused.text
+
+    def test_details_are_locked_while_reviewed(self, client: TestClient) -> None:
+        who, _ = under_review(client, "Locked")
+        details = client.get("/v1/verification/details", headers=who.headers).json()
+        assert details["editable"] is False and details["career_history"]
+        again = client.put("/v1/verification/details", json={"career_history": "Changed"}, headers=who.headers)
+        assert again.status_code == 409
 
     def test_a_settled_payment_moves_the_draft_to_review_and_nothing_else_does(
         self, client: TestClient
@@ -145,7 +166,7 @@ class TestGettingIntoTheQueue:
         pay(who)
         overview = client.get("/v1/verification", headers=who.headers).json()
         assert overview["state"] == "under_review"
-        assert overview["paid_amount_kobo"] == 250_000
+        assert overview["paid_amount_kobo"] == 500_000
         assert overview["ready_to_pay"] is False
 
     def test_a_frozen_payment_does_not_send_anyone_to_review(self, client: TestClient) -> None:
@@ -226,10 +247,11 @@ class TestTheReviewersRules:
         boss = reviewer()
         body = client.get(review_url(request_id), headers=boss.headers).json()
         assert body["kuid"] == who.kuid
-        assert body["attempt"] == 1 and body["age"] >= 18 and body["paid_kobo"] == 250_000
+        assert body["attempt"] == 1 and body["age"] >= 18 and body["paid_kobo"] == 500_000
         assert body["waiting"] >= 1
+        assert body["career_history"] and body["awards"] == "Top scorer 2024"
 
-        for kind in ("photo", "document"):
+        for kind in ("photo",):
             served = client.get(review_url(request_id) + f"/media/{kind}", headers=boss.headers)
             assert served.status_code == 200
             assert served.headers["cache-control"] == "private, no-store"
@@ -311,13 +333,13 @@ class TestRejection:
         assert words not in sms_to(who)[-1]  # the reason is for the screen, not for a text message
 
         payments_before = sql("SELECT count(*) AS n FROM money.payments WHERE paid_by = :u", u=who.user_id)
-        upload(client, who, "document", make_jpeg((800, 500), gps=False))
+        upload(client, who, "photo", make_jpeg((800, 500), gps=False))
         assert client.post("/v1/verification/resubmit", headers=who.headers).status_code == 204
         assert state_of(who) == "under_review"
         assert client.get("/v1/verification", headers=who.headers).json()["attempt"] == 2
         assert payments_before == sql("SELECT count(*) AS n FROM money.payments WHERE paid_by = :u", u=who.user_id)
 
-    def test_resubmitting_needs_both_files_ready(self, client: TestClient) -> None:
+    def test_resubmitting_needs_the_photo_ready(self, client: TestClient) -> None:
         who, request_id = under_review(client)
         client.post(review_url(request_id) + "/reject", json={"reason": "photo unclear"}, headers=reviewer().headers)
         slot = client.post(
@@ -479,44 +501,3 @@ class TestTheDatabaseHoldsTheLine:
                 "SELECT id, 'under_review' FROM identity.athletes WHERE user_id = :u", u=who.user_id)
 
 
-class TestDocumentsDoNotOutliveTheirPurpose:
-    def _backdate(self, request_id: UUID, days: int) -> None:
-        sql("UPDATE identity.verification_requests SET decided_at = now() - make_interval(days => :d) "
-            "WHERE id = :r", d=days, r=request_id)
-
-    def test_a_document_is_removed_thirty_days_after_approval_and_the_photo_stays(
-        self, client: TestClient, store
-    ) -> None:  # type: ignore[no-untyped-def]
-        who, request_id = under_review(client)
-        client.post(review_url(request_id) + "/approve", headers=reviewer().headers)
-        rows = sql(
-            "SELECT m.id, m.kind, m.derivative_key FROM identity.media_files m JOIN "
-            "identity.verification_requests v ON m.id IN (v.photo_media_id, v.document_media_id) "
-            "WHERE v.id = :r", r=request_id)
-        keys = {str(r["kind"]): str(r["derivative_key"]) for r in rows}
-
-        self._backdate(request_id, 29)
-        media.purge_expired_documents(store=store)
-        assert store.head(keys["document"]) is not None  # not yet
-
-        self._backdate(request_id, 31)
-        media.purge_expired_documents(store=store)
-        assert store.head(keys["document"]) is None
-        assert store.head(keys["photo"]) is not None  # "your photo stays on your profile"
-        statuses = {str(r["kind"]): str(r["status"]) for r in sql(
-            "SELECT kind, status FROM identity.media_files WHERE id IN (SELECT id FROM identity.media_files "
-            "WHERE athlete_id = (SELECT athlete_id FROM identity.verification_requests WHERE id = :r))",
-            r=request_id)}
-        assert statuses["document"] == "deleted"
-        assert client.get(f"/v1/public/athletes/{who.kuid}/photo").status_code == 200
-
-    def test_a_rejected_case_keeps_its_document_for_the_next_attempt(
-        self, client: TestClient, store
-    ) -> None:  # type: ignore[no-untyped-def]
-        _, request_id = under_review(client)
-        client.post(review_url(request_id) + "/reject", json={"reason": "photo unclear"}, headers=reviewer().headers)
-        self._backdate(request_id, 90)
-        (doc,) = sql("SELECT m.derivative_key FROM identity.media_files m JOIN identity.verification_requests v "
-                     "ON m.id = v.document_media_id WHERE v.id = :r", r=request_id)
-        media.purge_expired_documents(store=store)
-        assert store.head(str(doc["derivative_key"])) is not None

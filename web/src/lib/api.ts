@@ -55,6 +55,12 @@ export type PublicProfile = {
   issued_by_kafriada: boolean;
   /** An approved badge that was later taken back. */
   verification_withdrawn: boolean;
+  /** 1 registered, 2 "Under verification", 3 "Verified". */
+  stage: 1 | 2 | 3;
+  career_history: string | null;
+  awards: string | null;
+  /** Stage three's assessment: measure key -> value. */
+  metrics: Record<string, string> | null;
 };
 
 export type RegistrationResult = {
@@ -187,6 +193,37 @@ export type ReviewCase = {
   paid_kobo: number | null;
   paid_at: string | null;
   waiting: number;
+  career_history: string | null;
+  awards: string | null;
+};
+
+/** Stage two's career history and awards, locked while reviewed. */
+export type StageTwoDetails = { career_history: string | null; awards: string | null; editable: boolean };
+
+export type StageThree = {
+  state: "none" | "draft" | "under_review" | "approved" | "rejected";
+  /** Approved at stage two. */
+  eligible: boolean;
+  document: FileStatus;
+  reason: string | null;
+  price_kobo: number;
+  paid: boolean;
+  ready_to_pay: boolean;
+  submitted_at: string | null;
+};
+
+export type Measure = { key: string; label: string; unit: string; low: string; high: string };
+
+export type StageThreeQueueItem = { request_id: string; kuid: string; full_name: string; submitted_at: string };
+
+export type StageThreeCase = {
+  request_id: string;
+  kuid: string;
+  full_name: string;
+  age: number;
+  status: string;
+  submitted_at: string | null;
+  measures: Measure[];
 };
 
 /** Where the person is, forwarded so the audit log records them, not us. */
@@ -418,14 +455,20 @@ export function getMe(token: string): Promise<Me> {
   return call<Me>("/v1/me", { token });
 }
 
-export function getPaymentQuote(token: string): Promise<PaymentQuote> {
-  return call<PaymentQuote>("/v1/payments/quote", { token });
+export type AthletePurpose = "stage2_athlete" | "stage3_athlete";
+
+export function getPaymentQuote(token: string, purpose: AthletePurpose = "stage2_athlete"): Promise<PaymentQuote> {
+  return call<PaymentQuote>(`/v1/payments/quote?purpose=${purpose}`, { token });
 }
 
-export function startPayment(token: string, meta: ClientMeta): Promise<StartedPayment> {
+export function startPayment(
+  token: string,
+  meta: ClientMeta,
+  purpose: AthletePurpose = "stage2_athlete",
+): Promise<StartedPayment> {
   return call<StartedPayment>("/v1/payments", {
     method: "POST",
-    body: JSON.stringify({ purpose: "stage2_athlete" }),
+    body: JSON.stringify({ purpose }),
     token,
     meta,
   });
@@ -1147,6 +1190,73 @@ export async function uploadFile(
     token,
     meta,
   });
+}
+
+export function getStageTwoDetails(token: string): Promise<StageTwoDetails> {
+  return call<StageTwoDetails>("/v1/verification/details", { token });
+}
+
+export function saveStageTwoDetails(
+  token: string,
+  body: { career_history: string; awards: string },
+  meta: ClientMeta,
+): Promise<void> {
+  return call<void>("/v1/verification/details", { method: "PUT", body: JSON.stringify(body), token, meta });
+}
+
+export function getStageThree(token: string): Promise<StageThree> {
+  return call<StageThree>("/v1/verification/stage-three", { token });
+}
+
+/** The identity document for stage three: open a slot, send the bytes, confirm. */
+export async function uploadStageThreeDocument(
+  token: string,
+  file: { type: string; size: number; bytes: ArrayBuffer },
+  meta: ClientMeta,
+): Promise<void> {
+  const slot = await call<{ media_id: string }>("/v1/verification/stage-three/document", {
+    method: "POST",
+    body: JSON.stringify({ content_type: file.type, size_bytes: file.size }),
+    token,
+    meta,
+  });
+  await call<void>(`/v1/verification/uploads/${slot.media_id}/content`, {
+    method: "PUT",
+    body: file.bytes,
+    headers: { "content-type": "application/octet-stream" },
+    token,
+    meta,
+  });
+  await call<void>(`/v1/verification/uploads/${slot.media_id}/confirm`, { method: "POST", token, meta });
+}
+
+export function resubmitStageThree(token: string, meta: ClientMeta): Promise<void> {
+  return call<void>("/v1/verification/stage-three/resubmit", { method: "POST", token, meta });
+}
+
+export function getAssessmentMeasures(): Promise<Measure[]> {
+  return call<Measure[]>("/v1/public/assessment-measures");
+}
+
+export function getStageThreeQueue(token: string, lga: string): Promise<StageThreeQueueItem[]> {
+  return call<StageThreeQueueItem[]>(`/v1/lgas/${encodeURIComponent(lga)}/stage-three/queue`, { token });
+}
+
+export function getStageThreeCase(token: string, lga: string, id: string): Promise<StageThreeCase> {
+  return call<StageThreeCase>(`/v1/lgas/${encodeURIComponent(lga)}/stage-three/${encodeURIComponent(id)}`, { token });
+}
+
+export function decideStageThree(
+  token: string,
+  lga: string,
+  id: string,
+  decision: { metrics: Record<string, string> } | { reject: string },
+  meta: ClientMeta,
+): Promise<{ outcome: string }> {
+  const base = `/v1/lgas/${encodeURIComponent(lga)}/stage-three/${encodeURIComponent(id)}`;
+  return "metrics" in decision
+    ? call(`${base}/approve`, { method: "POST", body: JSON.stringify({ metrics: decision.metrics }), token, meta })
+    : call(`${base}/reject`, { method: "POST", body: JSON.stringify({ reason: decision.reject }), token, meta });
 }
 
 export function resubmitVerification(token: string, meta: ClientMeta): Promise<void> {
