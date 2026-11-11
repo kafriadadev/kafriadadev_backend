@@ -30,6 +30,26 @@ was checked live and what the result was. Say plainly when something is
 
 ---
 
+## 2026-11-11 — Live fixes: QR code, card downloads, photo picker
+**Commit(s):** `4beeb1c`; frontend sync `3a68d64`.
+
+**Built:** `getQrSvg` and `getCardFile` in `web/src/lib/api.ts` now send the web
+tier's internal key. They were the only API fetches that did not, and the deployed
+API answers 404 without it, so the card page showed a broken QR image and both card
+downloads failed. The verification photo input no longer sets `capture`, so phones
+offer the gallery and files as well as the camera.
+
+**Verified:** live, after the Vercel deploy: `/qr/<kuid>` 200 SVG, `card.png` 200,
+`card.pdf` 200. `npm run typecheck` clean.
+
+**Not done / open:** uploads answer "We could not accept your photo" because Render
+runs `MEDIA_STORE=none`; they need durable storage (R2). Reported by the tester and
+not yet traced: one "Something went wrong at our end" page. Raised, waiting on a
+decision: invitations before club approval, the four-tab role navigation, the
+marketplace, and the document's three athlete stages (`Kaf 0100 Doc.pdf` §4.4.3).
+
+---
+
 ## 2026-11-05 — Live email check: the deployed API is not sending
 **Commit(s):** the commit that adds this entry.
 
