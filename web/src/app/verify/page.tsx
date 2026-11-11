@@ -109,7 +109,7 @@ function FileStatusPill({ t, status }: { t: T; status: FileStatus }) {
 
 /** The two files: a native file input each, so it works on every phone. */
 function UploadForm({ t, v }: { t: T; v: Verification }) {
-  const box = (name: "photo" | "document", label: string, hint: string, icon: React.ReactNode, status: FileStatus, capture?: "user") => (
+  const box = (name: "photo" | "document", label: string, hint: string, icon: React.ReactNode, status: FileStatus) => (
     <div className={cn("rounded-card border-2 border-dashed p-4", status === "ready" ? "border-pitch" : "border-line-strong")}>
       <div className="flex items-start justify-between gap-3">
         <label htmlFor={name} className="flex items-center gap-2 font-bold">{icon}{label}</label>
@@ -121,14 +121,13 @@ function UploadForm({ t, v }: { t: T; v: Verification }) {
         name={name}
         type="file"
         accept="image/jpeg,image/png,image/webp"
-        capture={capture}
         className="mt-3 block w-full text-xs file:mr-3 file:min-h-12 file:cursor-pointer file:rounded-pill file:border-0 file:bg-surface-2 file:px-4 file:font-bold file:text-text"
       />
     </div>
   );
   return (
     <form id="upload" action={uploadAction} encType="multipart/form-data" className="scroll-mt-24 space-y-4">
-      {box("photo", t("photo"), t("photoHint"), <IconCamera size={20} aria-hidden="true" />, v.photo, "user")}
+      {box("photo", t("photo"), t("photoHint"), <IconCamera size={20} aria-hidden="true" />, v.photo)}
       {box("document", t("document"), t("documentHint"), <IconIdBadge2 size={20} aria-hidden="true" />, v.document)}
       <SubmitButton variant="secondary" pendingLabel={t("uploading")}>{t("upload")}</SubmitButton>
       <p className="text-xs text-muted">{t("uploadNote")}</p>

@@ -26,6 +26,11 @@ const API_BASE = /^https?:\/\//.test(RAW_API_URL) ? RAW_API_URL.replace(/\/+$/, 
 export const INTERNAL_KEY = process.env.KAFRIADA_INTERNAL_KEY;
 export const INTERNAL_KEY_HEADER = "x-kafriada-internal";
 
+/** The web tier's key, for a raw fetch that does not go through `call()`. */
+function internalHeaders(): Record<string, string> {
+  return INTERNAL_KEY ? { [INTERNAL_KEY_HEADER]: INTERNAL_KEY } : {};
+}
+
 /** Every request gets a deadline. A hung upstream must not hold a render open. */
 const TIMEOUT_MS = 10_000;
 
@@ -1427,7 +1432,7 @@ export async function getQrSvg(kuid: string): Promise<string | null> {
   try {
     const response = await fetch(
       `${API_BASE}/v1/public/athletes/${encodeURIComponent(kuid)}/qr.svg`,
-      { signal: controller.signal, cache: "no-store" },
+      { signal: controller.signal, cache: "no-store", headers: internalHeaders() },
     );
     return response.ok ? await response.text() : null;
   } catch {
@@ -1449,7 +1454,7 @@ export async function getCardFile(
   try {
     const response = await fetch(
       `${API_BASE}/v1/public/athletes/${encodeURIComponent(kuid)}/card.${format}`,
-      { signal: controller.signal, cache: "no-store" },
+      { signal: controller.signal, cache: "no-store", headers: internalHeaders() },
     );
     return response.ok ? await response.arrayBuffer() : null;
   } catch {
