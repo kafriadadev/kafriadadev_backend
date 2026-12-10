@@ -63,8 +63,8 @@ shown), remove an official; set, refuse (100), clear a number. An athlete postin
 officials route gets 403. `check:render` all passed and `check:a11y` no violations,
 including signed-in audits of both tabs and `/core/club`.
 
-**Not done / open:** **0019 and 0020 are not on the dev/live Supabase**; the live site
-cannot take this code until they are. Officials are names and roles only — no link to a
+**Deployed:** 0019 and 0020 applied to the live Supabase with `release.sh migrate staging`; frontend synced to Vercel. **The Render deploy of the API failed** (no log reachable from here); the same code boots cleanly in staging mode against the live database. `getClub()` now tolerates an API without officials, so the club dashboard survives the gap.
+**Not done / open:** Officials are names and roles only — no link to a
 coach's own account (coach registration is a later Phase 1 step). Teams beyond the
 default one have no screen, so numbers are per club in practice.
 

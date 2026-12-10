@@ -667,7 +667,7 @@ Migrations: same with `DATABASE_URL_MIGRATE`, then `python -m alembic upgrade he
 
 - **Shirt numbers and club officials — done 2026-12-10** (migration 0020, CEO 7.2/7.3).
   `PUT /v1/clubs/{id}/roster/{roster_id}/jersey`, `POST|DELETE /v1/clubs/{id}/officials…`;
-  an Officials tab and a number form on `/clubs/[id]`. Not on Supabase yet (nor is 0019).
+  an Officials tab and a number form on `/clubs/[id]`. Applied to the live Supabase 2026-12-10 (with 0019).
 
 ## Next tasks, in order
 1. ~~Fix phone→identity leak (privacy bug).~~ Done 2026-09-11.
