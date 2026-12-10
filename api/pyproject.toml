@@ -5,25 +5,28 @@ description = "KAFRIADA CORE domain tier"
 requires-python = ">=3.12"
 
 dependencies = [
-    "fastapi>=0.141",  # iter_route_contexts: the route manifest and matrix tests
-    "uvicorn[standard]>=0.32",
-    "pydantic>=2.9",
-    "pydantic-settings>=2.6",
+    # Each has an upper bound: Render installs the newest allowed version on every
+    # build, and an unbounded major release once stopped the API from starting.
+    # argon2-cffi and structlog number releases by year, so a new year is not a break.
+    "fastapi>=0.141,<1",  # iter_route_contexts: the route manifest and matrix tests
+    "uvicorn[standard]>=0.32,<1",
+    "pydantic>=2.9,<3",
+    "pydantic-settings>=2.6,<3",
     "sqlalchemy>=2.0.36,<2.1",
-    "psycopg[binary,pool]>=3.2",
-    "alembic>=1.14",
+    "psycopg[binary,pool]>=3.2,<4",
+    "alembic>=1.14,<2",
     "argon2-cffi>=23.1",
-    "httpx>=0.28",
+    "httpx>=0.28,<1",
     # QR card generation (api/v1/athletes.py). It was imported but never declared,
     # so a fresh install failed at collection — found on a second machine.
-    "segno>=1.6",
+    "segno>=1.6,<2",
     # Re-encoding uploaded photographs (contexts/media/service.py): strips EXIF, bounds size.
-    "pillow>=11",
+    "pillow>=11,<13",
     "structlog>=24.4",
     # Required for HTML form POSTs. Every launch screen must work without
     # JavaScript, so form-encoded bodies are a first-class input, not a fallback.
-    "python-multipart>=0.0.18",
-    "redis>=5.2",
+    "python-multipart>=0.0.18,<0.1",
+    "redis>=5.2,<9",
     # Error reporting and tracing. Inert without a DSN, so it costs nothing in
     # development and in CI.
     "sentry-sdk[fastapi]>=2.20,<3",
