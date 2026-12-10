@@ -498,6 +498,19 @@ export type ClubRosterRow = {
   kuid: string;
   position: string | null;
   state: "verified" | "unverified" | "invited";
+  /** Shirt number, 1–99; unique among a team's active players. */
+  jersey_no: number | null;
+};
+
+export type ClubOfficialRole =
+  | "chairman" | "secretary" | "team_manager" | "head_coach"
+  | "assistant_coach" | "technical_director" | "other";
+
+export type ClubOfficial = {
+  official_id: string;
+  full_name: string;
+  role: ClubOfficialRole;
+  title: string | null;
 };
 
 export type ClubDashboard = {
@@ -518,6 +531,7 @@ export type ClubDashboard = {
   verified_players: number;
   invites_out: number;
   roster: ClubRosterRow[];
+  officials: ClubOfficial[];
   created_at: string;
   /** The full record; fields are null for a club registered before they were asked. */
   profile: (Partial<Record<keyof ClubProfile | "rep_role", unknown>>) | null;
@@ -633,6 +647,40 @@ export function removePlayer(
 ): Promise<void> {
   return call<void>(
     `/v1/clubs/${encodeURIComponent(clubId)}/roster/${encodeURIComponent(rosterId)}`,
+    { method: "DELETE", token, meta },
+  );
+}
+
+export function setJersey(
+  token: string,
+  clubId: string,
+  rosterId: string,
+  jerseyNo: number | null,
+  meta: ClientMeta,
+): Promise<void> {
+  return call<void>(
+    `/v1/clubs/${encodeURIComponent(clubId)}/roster/${encodeURIComponent(rosterId)}/jersey`,
+    { method: "PUT", body: JSON.stringify({ jersey_no: jerseyNo }), token, meta },
+  );
+}
+
+export function addOfficial(
+  token: string,
+  clubId: string,
+  official: { full_name: string; role: string; title: string | null },
+  meta: ClientMeta,
+): Promise<{ official_id: string }> {
+  return call<{ official_id: string }>(`/v1/clubs/${encodeURIComponent(clubId)}/officials`, {
+    method: "POST",
+    body: JSON.stringify(official),
+    token,
+    meta,
+  });
+}
+
+export function removeOfficial(token: string, clubId: string, officialId: string, meta: ClientMeta): Promise<void> {
+  return call<void>(
+    `/v1/clubs/${encodeURIComponent(clubId)}/officials/${encodeURIComponent(officialId)}`,
     { method: "DELETE", token, meta },
   );
 }

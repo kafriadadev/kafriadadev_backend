@@ -98,6 +98,14 @@ class RosterRowOut(BaseModel):
     kuid: str
     position: str | None
     state: str
+    jersey_no: int | None
+
+
+class OfficialOut(BaseModel):
+    official_id: UUID
+    full_name: str
+    role: str
+    title: str | None
 
 
 class DashboardResponse(BaseModel):
@@ -116,6 +124,7 @@ class DashboardResponse(BaseModel):
     verified_players: int
     invites_out: int
     roster: list[RosterRowOut]
+    officials: list[OfficialOut]
     created_at: datetime
     # The club's full record (see contexts/clubs/profile.py). Fields are null for a
     # club registered before they were asked for.
@@ -226,8 +235,9 @@ def club_dashboard(club_id: str) -> DashboardResponse:
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=_detail("No such club."))
     return DashboardResponse(
-        **{f: getattr(found, f) for f in DashboardResponse.model_fields if f != "roster"},
+        **{f: getattr(found, f) for f in DashboardResponse.model_fields if f not in ("roster", "officials")},
         roster=[RosterRowOut(**{f: getattr(r, f) for f in RosterRowOut.model_fields}) for r in found.roster],
+        officials=[OfficialOut(**{f: getattr(o, f) for f in OfficialOut.model_fields}) for o in found.officials],
     )
 
 
@@ -328,6 +338,91 @@ async def remove_player(club_id: str, roster_id: str, request: Request) -> None:
             service.remove_player,
             _uuid(club_id, "No such club."),
             _uuid(roster_id, "That player is not on this club's roster."),
+            principal.user_id,
+            principal.full_name,
+            request_id=header_request_id(request),
+            ip_address=client_ip(request),
+        )
+    except service.Refused as exc:
+        raise _refuse(exc) from None
+
+
+class JerseyRequest(BaseModel):
+    jersey_no: int | None = Field(default=None, ge=1, le=99, strict=True)
+
+
+class OfficialRequest(BaseModel):
+    full_name: str = Field(max_length=200)
+    role: str = Field(max_length=40)
+    title: str | None = Field(default=None, max_length=100)
+
+
+class OfficialAdded(BaseModel):
+    official_id: UUID
+
+
+@router.put(
+    "/clubs/{club_id}/roster/{roster_id}/jersey",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Requires("club.manage_roster", scope="club")],
+    summary="Give a player a jersey number, or clear it (null)",
+)
+async def set_jersey(club_id: str, roster_id: str, body: JerseyRequest, request: Request) -> None:
+    principal = current_principal(request)
+    try:
+        await run_in_threadpool(
+            service.set_jersey,
+            _uuid(club_id, "No such club."),
+            _uuid(roster_id, "That player is not on this club's roster."),
+            body.jersey_no,
+            principal.user_id,
+            principal.full_name,
+            request_id=header_request_id(request),
+            ip_address=client_ip(request),
+        )
+    except service.Refused as exc:
+        raise _refuse(exc) from None
+
+
+@router.post(
+    "/clubs/{club_id}/officials",
+    status_code=status.HTTP_201_CREATED,
+    response_model=OfficialAdded,
+    dependencies=[Requires("club.manage_roster", scope="club")],
+    summary="List an official: chairman, secretary, team manager, coach, technical director or other",
+)
+async def add_official(club_id: str, body: OfficialRequest, request: Request) -> OfficialAdded:
+    principal = current_principal(request)
+    try:
+        made = await run_in_threadpool(
+            service.add_official,
+            _uuid(club_id, "No such club."),
+            body.full_name,
+            body.role,
+            body.title,
+            principal.user_id,
+            principal.full_name,
+            request_id=header_request_id(request),
+            ip_address=client_ip(request),
+        )
+    except service.Refused as exc:
+        raise _refuse(exc) from None
+    return OfficialAdded(official_id=made)
+
+
+@router.delete(
+    "/clubs/{club_id}/officials/{official_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Requires("club.manage_roster", scope="club")],
+    summary="Remove an official from the club's list",
+)
+async def remove_official(club_id: str, official_id: str, request: Request) -> None:
+    principal = current_principal(request)
+    try:
+        await run_in_threadpool(
+            service.remove_official,
+            _uuid(club_id, "No such club."),
+            _uuid(official_id, "That official is not listed for this club."),
             principal.user_id,
             principal.full_name,
             request_id=header_request_id(request),

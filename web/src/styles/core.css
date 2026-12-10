@@ -669,3 +669,4 @@ a.core-security-row { text-decoration: none; }
 /* KAFRIADA NET IDs never break across lines. */
 .core-detail-list strong, .core-page-hero__badge small { white-space: nowrap; }
 .core-trending-card__rank { color: var(--core-primary); opacity: 1; }
+.core-jersey { display: inline-grid; place-items: center; min-width: 1.6rem; margin-right: .45rem; padding: .1rem .3rem; border-radius: .35rem; background: var(--core-forest); color: var(--core-paper); font-variant-numeric: tabular-nums; font-size: .7rem; }

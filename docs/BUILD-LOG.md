@@ -30,6 +30,44 @@ was checked live and what the result was. Say plainly when something is
 
 ---
 
+## 2026-12-10 — Shirt numbers and club officials (CEO Phase 1, step 2)
+**Commit(s):** the commit that adds this entry.
+
+**Built:** migration 0020. `roster_members_jersey_per_team`: a shirt number (1–99) is
+unique among a team's active players, by partial unique index; a released player's number
+is free again. `identity.club_officials`: name, role (chairman, secretary, team manager,
+head coach, assistant coach, technical director, other — a title is required only for
+other), removed by soft delete (`removed_at`/`removed_by`, no DELETE grant), 30 current
+per club. API: `PUT /v1/clubs/{id}/roster/{roster_id}/jersey` (null clears),
+`POST /v1/clubs/{id}/officials`, `DELETE /v1/clubs/{id}/officials/{official_id}`, all
+`club.manage_roster` scoped to the club; the dashboard returns `jersey_no` per player and
+`officials`. Audit: `club.jersey_set`, `club.official_added`, `club.official_removed`.
+Web: a shirt-number form on each squad card and an Officials tab on `/clubs/[id]`, both
+plain form posts; the CORE club workspace shows numbers and officials, and its "Athlete
+Management" and "Officials & Staff" modules open those tabs for a real club.
+
+**Why:** CEO minutes 7.2 and 7.3 — a roster carries jersey numbers, and a club lists its
+officials. Match squads (7.4) build on both.
+
+**Fixed on the way:** ghost buttons on the squad card ("Remove", now "Save number" too)
+were 2.0:1 in dark mode — the card never inverts, so they now use `--plate-ink`. The CORE
+header's brand link had an `aria-label` that did not contain its visible text (axe).
+
+**Verified:** `tests/test_club_officials.py` (9: uniqueness, range and type refusals,
+invited players, cross-club refusal, release frees the number, role order, soft removal
+and audit, the app role cannot DELETE), plus `test_club_roster`, `test_clubs`,
+`test_route_manifest`, `test_permission_matrix` — all pass on the private local
+PostgreSQL. Migration applies, reverses and re-applies; `check_migration_safety.py` clean.
+Live round trip with JavaScript off through the web tier: add, refused add (message
+shown), remove an official; set, refuse (100), clear a number. An athlete posting to the
+officials route gets 403. `check:render` all passed and `check:a11y` no violations,
+including signed-in audits of both tabs and `/core/club`.
+
+**Not done / open:** **0019 and 0020 are not on the dev/live Supabase**; the live site
+cannot take this code until they are. Officials are names and roles only — no link to a
+coach's own account (coach registration is a later Phase 1 step). Teams beyond the
+default one have no screen, so numbers are per club in practice.
+
 ## 2026-12-10 — CORE workspace brought in and signed in (CEO Phase 1, step 1)
 **Commit(s):** the commit that adds this entry.
 

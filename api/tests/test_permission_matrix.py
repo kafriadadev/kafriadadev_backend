@@ -90,6 +90,7 @@ def _url(route: RouteContext, target_user: uuid.UUID) -> str:
         "request_id": str(uuid.uuid4()),
         "media_id": str(uuid.uuid4()),
         "roster_id": str(uuid.uuid4()),
+        "official_id": str(uuid.uuid4()),
         "kind": "photo",
     }
     path = route.path

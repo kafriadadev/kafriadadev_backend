@@ -15,12 +15,13 @@ import { Pill } from "@/components/ui/Pill";
 import { Scoreboard } from "@/components/ui/Scoreboard";
 import { SubmitButton } from "@/components/ui/SubmitButton";
 import { Tabs } from "@/components/ui/Tabs";
-import { ApiError, getClub, getMe, getClubVerification, type ClubDashboard, type ClubRosterRow } from "@/lib/api";
+import { ApiError, getClub, getMe, getClubVerification, type ClubDashboard, type ClubOfficial, type ClubRosterRow } from "@/lib/api";
+import { Field, Input, Select } from "@/components/ui/Field";
 import { AGE_GROUPS, CATEGORIES, CLUB_LEVELS, CLUB_TYPES } from "@/lib/clubProfile";
 import { formatNaira } from "@/lib/money";
 import { positionUnit } from "@/lib/positions";
 import { sessionToken } from "@/lib/session";
-import { removeAction } from "./actions";
+import { addOfficialAction, jerseyAction, removeAction, removeOfficialAction } from "./actions";
 import { CountUp } from "@/components/ui/CountUp";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -31,7 +32,8 @@ export const dynamic = "force-dynamic";
 type Search = Record<string, string | string[] | undefined>;
 type T = Awaited<ReturnType<typeof getTranslations<"club">>>;
 const one = (v: string | string[] | undefined): string => (Array.isArray(v) ? (v[0] ?? "") : (v ?? ""));
-const TABS = ["roster", "invitations", "details"] as const;
+const TABS = ["roster", "invitations", "officials", "details"] as const;
+const OFFICIAL_ROLES = ["chairman", "secretary", "team_manager", "head_coach", "assistant_coach", "technical_director", "other"] as const;
 
 /**
  * A club's dashboard (CLB-02): the numbers, the squad, invitations, the
@@ -81,6 +83,9 @@ export default async function ClubPage({ params, searchParams }: { params: Promi
         {flash("invited", "done", t("invited"), t("invitedText"))}
         {flash("saved", "done", t("saved"), t("savedText"))}
         {flash("removed", "done", t("removed"), t("removedText"))}
+        {flash("numbered", "done", t("jerseySaved"), t("jerseySavedText"))}
+        {flash("official_added", "done", t("officials.added"), t("officials.addedText"))}
+        {flash("official_removed", "done", t("officials.removedTitle"), t("officials.removedText"))}
         {flash("error", "red", t("error"), "")}
         {club.status === "pending_review" || club.status === "unconfirmed" ? (
           <Notice signal="var" title={t("pending")}><p>{t("pendingText")}</p></Notice>
@@ -125,7 +130,7 @@ export default async function ClubPage({ params, searchParams }: { params: Promi
           items={TABS.map((k) => ({
             href: `${base}?tab=${k}`,
             label: t(`tabs.${k}`),
-            count: k === "roster" ? players.length : k === "invitations" ? invited.length : undefined,
+            count: k === "roster" ? players.length : k === "invitations" ? invited.length : k === "officials" ? club.officials.length : undefined,
           }))}
         />
         {approved ? <Button href={`${base}/invite`} icon={<IconUserPlus size={20} aria-hidden="true" />}>{t("addPlayer")}</Button> : null}
@@ -136,7 +141,7 @@ export default async function ClubPage({ params, searchParams }: { params: Promi
           players.length ? (
             <>
               <Iso fig={squadBench(players.length)} name="bench" className="mx-auto mb-4 max-w-md" />
-              <Squad t={t} rows={players} clubId={club.club_id} tab="roster" action={t("remove")} />
+              <Squad t={t} rows={players} clubId={club.club_id} tab="roster" action={t("remove")} numbers />
             </>
           ) : (
             <EmptyState wideArt art={<Iso fig={squadBench(0)} name="bench" />} title={t("noPlayers")}
@@ -152,6 +157,7 @@ export default async function ClubPage({ params, searchParams }: { params: Promi
             <EmptyState art={<KitRail />} title={t("noInvites")}>{t("noInvitesText")}</EmptyState>
           )
         ) : null}
+        {tab === "officials" ? <Officials t={t} clubId={club.club_id} officials={club.officials} /> : null}
         {tab === "details" ? <Details t={t} club={club} base={base} /> : null}
       </div>
     </ClubShell>
@@ -159,7 +165,7 @@ export default async function ClubPage({ params, searchParams }: { params: Promi
 }
 
 /** The squad as a squad: shirt, name, ID, status, one action each. */
-function Squad({ t, rows, clubId, tab, action }: { t: T; rows: ClubRosterRow[]; clubId: string; tab: string; action: string }) {
+function Squad({ t, rows, clubId, tab, action, numbers = false }: { t: T; rows: ClubRosterRow[]; clubId: string; tab: string; action: string; numbers?: boolean }) {
   return (
     <ul className="grid gap-3 sm:grid-cols-2">
       {rows.map((r) => {
@@ -167,15 +173,35 @@ function Squad({ t, rows, clubId, tab, action }: { t: T; rows: ClubRosterRow[]; 
         return (
           <li key={r.roster_id} className="flex flex-col gap-3 rounded-card bg-plate-bg p-3 text-plate-ink shadow-lift ring-1 ring-[color-mix(in_srgb,var(--plate-ink)_10%,transparent)]">
             <div className="flex items-start gap-3">
-              <span className="grid size-12 shrink-0 place-items-center rounded-input bg-plate-accent text-boot" aria-hidden="true">
-                {unit ? <IconPosition position={unit} size={36} stroke={1.75} /> : <IconShirtSport size={28} />}
-              </span>
+              {numbers && r.jersey_no !== null ? (
+                <span className="grid size-12 shrink-0 place-items-center rounded-input bg-plate-accent font-display text-2xl font-extrabold italic text-boot">
+                  <span className="sr-only">{t("jersey")} </span>{r.jersey_no}
+                </span>
+              ) : (
+                <span className="grid size-12 shrink-0 place-items-center rounded-input bg-plate-accent text-boot" aria-hidden="true">
+                  {unit ? <IconPosition position={unit} size={36} stroke={1.75} /> : <IconShirtSport size={28} />}
+                </span>
+              )}
               <div className="min-w-0 flex-1">
                 <p className="truncate font-display text-lg font-extrabold uppercase italic leading-tight">{r.full_name}</p>
                 {r.position ? <p className="text-xs text-plate-muted">{r.position}</p> : null}
                 <p className="mt-0.5 whitespace-nowrap font-mono text-xs scoreboard-digits">{r.kuid}</p>
               </div>
             </div>
+            {numbers ? (
+              <form action={jerseyAction} className="flex items-end gap-2">
+                <input type="hidden" name="club" value={clubId} />
+                <input type="hidden" name="roster" value={r.roster_id} />
+                <label className="flex-1 text-xs font-bold text-plate-muted">
+                  {t("jersey")}
+                  <input name="jersey_no" type="number" min={1} max={99} inputMode="numeric" defaultValue={r.jersey_no ?? ""}
+                    aria-describedby={`jersey-hint-${r.roster_id}`}
+                    className="mt-1 block w-full rounded-input border border-[color-mix(in_srgb,var(--plate-ink)_30%,transparent)] bg-plate-bg px-3 py-2 font-mono text-base text-plate-ink" />
+                  <span id={`jersey-hint-${r.roster_id}`} className="sr-only">{t("jerseyHint")}</span>
+                </label>
+                <SubmitButton variant="ghost" size="md" block={false} className="text-plate-ink!" pendingLabel={t("updating")}>{t("jerseySave")}</SubmitButton>
+              </form>
+            ) : null}
             <div className="flex items-center justify-between gap-2">
               <Pill tone={r.state === "verified" ? "good" : r.state === "invited" ? "check" : "neutral"}
                 icon={r.state === "verified" ? <IconShieldCheck size={16} aria-hidden="true" /> : undefined}>
@@ -185,13 +211,60 @@ function Squad({ t, rows, clubId, tab, action }: { t: T; rows: ClubRosterRow[]; 
                 <input type="hidden" name="club" value={clubId} />
                 <input type="hidden" name="roster" value={r.roster_id} />
                 <input type="hidden" name="tab" value={tab} />
-                <SubmitButton variant="ghost" size="md" block={false} pendingLabel={t("updating")}>{action}</SubmitButton>
+                <SubmitButton variant="ghost" size="md" block={false} className="text-plate-ink!" pendingLabel={t("updating")}>{action}</SubmitButton>
               </form>
             </div>
           </li>
         );
       })}
     </ul>
+  );
+}
+
+/** The club's officials (CEO minutes 7.3): who they are and their role. */
+function Officials({ t, clubId, officials }: { t: T; clubId: string; officials: ClubOfficial[] }) {
+  const roleName = (o: ClubOfficial) => (o.role === "other" && o.title ? o.title : t(`officials.roles.${o.role}`));
+  return (
+    <section aria-label={t("officials.title")} className="space-y-6">
+      <p className="text-muted">{t("officials.intro")}</p>
+      {officials.length ? (
+        <ul className="grid gap-px overflow-hidden rounded-card border border-line bg-line">
+          {officials.map((o) => (
+            <li key={o.official_id} className="flex flex-wrap items-center justify-between gap-3 bg-bg p-3">
+              <div className="min-w-0">
+                <p className="font-bold">{o.full_name}</p>
+                <p className="text-sm text-muted">{roleName(o)}</p>
+              </div>
+              <form action={removeOfficialAction}>
+                <input type="hidden" name="club" value={clubId} />
+                <input type="hidden" name="official" value={o.official_id} />
+                <SubmitButton variant="ghost" size="md" block={false} pendingLabel={t("updating")}>{t("officials.remove")}</SubmitButton>
+              </form>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <EmptyState art={<KitRail />} title={t("officials.none")}>{t("officials.noneText")}</EmptyState>
+      )}
+      <form action={addOfficialAction} className="space-y-4 rounded-card border border-line p-4">
+        <input type="hidden" name="club" value={clubId} />
+        <Field name="full_name" label={t("officials.name")}>
+          {(a) => <Input {...a} required minLength={2} maxLength={120} autoComplete="off" />}
+        </Field>
+        <Field name="role" label={t("officials.role")}>
+          {(a) => (
+            <Select {...a} required defaultValue="">
+              <option value="" disabled>{t("officials.role")}</option>
+              {OFFICIAL_ROLES.map((r) => <option key={r} value={r}>{t(`officials.roles.${r}`)}</option>)}
+            </Select>
+          )}
+        </Field>
+        <Field name="title" label={t("officials.title2")} hint={t("officials.titleHint")} optional>
+          {(a) => <Input {...a} maxLength={60} autoComplete="off" />}
+        </Field>
+        <SubmitButton block={false} pendingLabel={t("updating")}>{t("officials.add")}</SubmitButton>
+      </form>
+    </section>
   );
 }
 

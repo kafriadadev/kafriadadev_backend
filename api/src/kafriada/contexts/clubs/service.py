@@ -74,6 +74,15 @@ class RosterRow:
     kuid: str
     position: str | None
     state: str  # verified | unverified | invited
+    jersey_no: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Official:
+    official_id: UUID
+    full_name: str
+    role: str
+    title: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,6 +104,7 @@ class Dashboard:
     roster: tuple[RosterRow, ...]
     created_at: datetime
     profile: dict[str, object] | None = None  # the club's full record; None before 0015
+    officials: tuple[Official, ...] = ()
 
 
 def register_club(
@@ -254,7 +264,7 @@ def dashboard(club_id: UUID) -> Dashboard | None:
         rows = session.execute(
             text(
                 """
-                SELECT rm.id AS roster_id, u.full_name, a.kuid, a.playing_position, rm.status,
+                SELECT rm.id AS roster_id, u.full_name, a.kuid, a.playing_position, rm.status, rm.jersey_no,
                        EXISTS (
                            SELECT 1 FROM identity.verification_requests v
                             WHERE v.athlete_id = a.id AND v.status = 'approved'
@@ -270,6 +280,7 @@ def dashboard(club_id: UUID) -> Dashboard | None:
             ),
             {"club": club_id, "n": ROSTER_LIMIT},
         ).mappings().all()
+        officials = _officials(session, club_id)
 
     roster = tuple(
         RosterRow(
@@ -278,6 +289,7 @@ def dashboard(club_id: UUID) -> Dashboard | None:
             kuid=r["kuid"],
             position=r["playing_position"],
             state="invited" if r["status"] == "invited" else ("verified" if r["is_verified"] else "unverified"),
+            jersey_no=r["jersey_no"],
         )
         for r in rows
     )
@@ -299,6 +311,7 @@ def dashboard(club_id: UUID) -> Dashboard | None:
         roster=roster,
         created_at=club["created_at"],
         profile={c: club[c] for c in (*club_profile.COLUMNS, "rep_role", "links")},
+        officials=officials,
     )
 
 
@@ -782,6 +795,177 @@ def update_details(
             subject_type="club",
             subject_id=str(club_id),
             metadata={"changed": changed},
+            request_id=request_id,
+            ip_address=ip_address,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Jersey numbers and officials (CEO minutes 7.2, 7.3)
+# ---------------------------------------------------------------------------
+OFFICIAL_ROLES = (
+    "chairman", "secretary", "team_manager", "head_coach", "assistant_coach", "technical_director", "other",
+)
+OFFICIALS_LIMIT = 30
+
+
+def _officials(session: Session, club_id: UUID) -> tuple[Official, ...]:
+    rows = session.execute(
+        text(
+            """
+            SELECT id, full_name, role, title
+              FROM identity.club_officials
+             WHERE org_id = :club AND removed_at IS NULL
+             ORDER BY array_position(CAST(:order AS text[]), role), created_at
+            """
+        ),
+        {"club": club_id, "order": list(OFFICIAL_ROLES)},
+    ).mappings().all()
+    return tuple(Official(official_id=r["id"], full_name=r["full_name"], role=r["role"], title=r["title"]) for r in rows)
+
+
+def set_jersey(
+    club_id: UUID,
+    roster_id: UUID,
+    jersey_no: int | None,
+    actor_id: UUID,
+    actor_name: str,
+    *,
+    request_id: str | None = None,
+    ip_address: str | None = None,
+) -> None:
+    """Give an active player a number from 1 to 99, or clear it. One player per number in a team."""
+    if jersey_no is not None and not 1 <= jersey_no <= 99:
+        raise Refused("Choose a number from 1 to 99.", code="invalid", field="jersey_no")
+    with transaction() as session:
+        row = session.execute(
+            text(
+                """
+                SELECT rm.team_id, rm.jersey_no
+                  FROM identity.roster_members rm
+                  JOIN identity.teams t ON t.id = rm.team_id
+                 WHERE rm.id = :r AND t.org_id = :c AND rm.status = 'active'
+                 FOR UPDATE OF rm
+                """
+            ),
+            {"r": roster_id, "c": club_id},
+        ).mappings().one_or_none()
+        if row is None:
+            raise Refused("That player is not on this club's roster.", code="missing")
+        if row["jersey_no"] == jersey_no:
+            return
+        if jersey_no is not None:
+            taken = session.execute(
+                text(
+                    "SELECT 1 FROM identity.roster_members WHERE team_id = :t AND jersey_no = :n "
+                    "AND status = 'active' AND id <> :r"
+                ),
+                {"t": row["team_id"], "n": jersey_no, "r": roster_id},
+            ).first()
+            if taken:
+                raise Refused(f"Number {jersey_no} is already worn by another player.", code="duplicate", field="jersey_no")
+        session.execute(
+            text("UPDATE identity.roster_members SET jersey_no = :n WHERE id = :r"),
+            {"n": jersey_no, "r": roster_id},
+        )
+        record(
+            session,
+            actor=Actor(user_id=actor_id, label=actor_name),
+            action="club.jersey_set",
+            subject_type="club",
+            subject_id=str(club_id),
+            metadata={"roster_id": str(roster_id), "jersey_no": jersey_no, "was": row["jersey_no"]},
+            request_id=request_id,
+            ip_address=ip_address,
+        )
+
+
+def add_official(
+    club_id: UUID,
+    full_name: str,
+    role: str,
+    title: str | None,
+    actor_id: UUID,
+    actor_name: str,
+    *,
+    request_id: str | None = None,
+    ip_address: str | None = None,
+) -> UUID:
+    name = " ".join(full_name.split())
+    if not 2 <= len(name) <= 120:
+        raise Refused("Enter the official's full name.", code="invalid", field="full_name")
+    if role not in OFFICIAL_ROLES:
+        raise Refused("Choose a role.", code="invalid", field="role")
+    label = " ".join((title or "").split()) or None
+    if role == "other":
+        if label is None or not 2 <= len(label) <= 60:
+            raise Refused("Enter the official's title.", code="invalid", field="title")
+    else:
+        label = None
+    with transaction() as session:
+        club = session.execute(
+            text("SELECT status FROM identity.organizations WHERE id = :c FOR UPDATE"), {"c": club_id}
+        ).scalar_one_or_none()
+        if club is None:
+            raise Refused("No such club.", code="missing")
+        current = session.execute(
+            text("SELECT count(*) FROM identity.club_officials WHERE org_id = :c AND removed_at IS NULL"),
+            {"c": club_id},
+        ).scalar_one()
+        if current >= OFFICIALS_LIMIT:
+            raise Refused(f"A club can list up to {OFFICIALS_LIMIT} officials.", code="full")
+        official_id: UUID = session.execute(
+            text(
+                """
+                INSERT INTO identity.club_officials (org_id, full_name, role, title, added_by)
+                VALUES (:c, :n, :r, :t, :u)
+                RETURNING id
+                """
+            ),
+            {"c": club_id, "n": name, "r": role, "t": label, "u": actor_id},
+        ).scalar_one()
+        record(
+            session,
+            actor=Actor(user_id=actor_id, label=actor_name),
+            action="club.official_added",
+            subject_type="club",
+            subject_id=str(club_id),
+            metadata={"official_id": str(official_id), "role": role},
+            request_id=request_id,
+            ip_address=ip_address,
+        )
+    return official_id
+
+
+def remove_official(
+    club_id: UUID,
+    official_id: UUID,
+    actor_id: UUID,
+    actor_name: str,
+    *,
+    request_id: str | None = None,
+    ip_address: str | None = None,
+) -> None:
+    with transaction() as session:
+        done = session.execute(
+            text(
+                """
+                UPDATE identity.club_officials SET removed_at = now(), removed_by = :u
+                 WHERE id = :o AND org_id = :c AND removed_at IS NULL
+                RETURNING role
+                """
+            ),
+            {"o": official_id, "c": club_id, "u": actor_id},
+        ).scalar_one_or_none()
+        if done is None:
+            raise Refused("That official is not listed for this club.", code="missing")
+        record(
+            session,
+            actor=Actor(user_id=actor_id, label=actor_name),
+            action="club.official_removed",
+            subject_type="club",
+            subject_id=str(club_id),
+            metadata={"official_id": str(official_id), "role": done},
             request_id=request_id,
             ip_address=ip_address,
         )

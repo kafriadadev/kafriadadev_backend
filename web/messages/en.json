@@ -747,7 +747,8 @@
     "tabs": {
       "roster": "Squad",
       "invitations": "Invitations",
-      "details": "Club details"
+      "details": "Club details",
+      "officials": "Officials"
     },
     "tabsLabel": "Club sections",
     "noPlayers": "No players yet",
@@ -788,7 +789,38 @@
     },
     "stage": "Verified · stage {stage}",
     "limit": "Up to {limit} players at this stage.",
-    "toStage3": "Go to stage three"
+    "toStage3": "Go to stage three",
+    "jersey": "Shirt number",
+    "jerseyHint": "1 to 99. Leave empty to clear.",
+    "jerseySave": "Save number",
+    "jerseySaved": "Shirt number saved",
+    "jerseySavedText": "The squad list shows the new number.",
+    "noNumber": "No number",
+    "officials": {
+      "title": "Officials and staff",
+      "intro": "The people who run the club. Their names show on the club's record.",
+      "none": "No officials yet",
+      "noneText": "Add the chairman, secretary, coaches and team manager.",
+      "name": "Full name",
+      "role": "Role",
+      "title2": "Title",
+      "titleHint": "Only for the role Other, for example Kit manager.",
+      "add": "Add official",
+      "remove": "Remove",
+      "added": "Official added",
+      "addedText": "They now appear on the club's record.",
+      "removedTitle": "Official removed",
+      "removedText": "They no longer appear on the club's record.",
+      "roles": {
+        "chairman": "Chairman",
+        "secretary": "Secretary",
+        "team_manager": "Team manager",
+        "head_coach": "Head coach",
+        "assistant_coach": "Assistant coach",
+        "technical_director": "Technical director",
+        "other": "Other"
+      }
+    }
   },
   "invite": {
     "eyebrow": "Club",

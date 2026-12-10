@@ -665,6 +665,10 @@ Migrations: same with `DATABASE_URL_MIGRATE`, then `python -m alembic upgrade he
   public profile endpoint 500s on it). Put CORE styling in `styles/core.css`, never
   `globals.css`; the homepage's styles are `styles/home.module.css`.
 
+- **Shirt numbers and club officials — done 2026-12-10** (migration 0020, CEO 7.2/7.3).
+  `PUT /v1/clubs/{id}/roster/{roster_id}/jersey`, `POST|DELETE /v1/clubs/{id}/officials…`;
+  an Officials tab and a number form on `/clubs/[id]`. Not on Supabase yet (nor is 0019).
+
 ## Next tasks, in order
 1. ~~Fix phone→identity leak (privacy bug).~~ Done 2026-09-11.
 2. ~~Registration copy promised an SMS code that is never sent.~~ Done 2026-09-11,

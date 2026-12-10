@@ -56,7 +56,7 @@ export function CoreWorkspace({ tab, role, module, data }: Props) {
         <header className={`core-header${headerScrolled ? " is-scrolled" : ""}`}>
           {tab === "community" || tab === "marketplace"
             ? <p className="core-header__title">{tab === "community" ? "Community" : "Marketplace"}</p>
-            : <Link href={`/core/home${query}`} className="core-brand" aria-label="KAFRIADA CORE home">
+            : <Link href={`/core/home${query}`} className="core-brand">
               <span className="core-brand__mark" aria-hidden="true">K</span>
               <span><strong>KAFRIADA</strong><small>CORE</small></span>
             </Link>}
@@ -371,6 +371,11 @@ function LiveAthleteWorkspace({ athlete }: { athlete: NonNullable<NonNullable<Co
   </div>;
 }
 
+const OFFICIAL_ROLE: Record<string, string> = {
+  chairman: "Chairman", secretary: "Secretary", team_manager: "Team manager", head_coach: "Head coach",
+  assistant_coach: "Assistant coach", technical_director: "Technical director", other: "Other",
+};
+
 function LiveClubWorkspace({ club }: { club: NonNullable<NonNullable<CoreDataSource["live"]>["club"]> }) {
   const base = `/clubs/${encodeURIComponent(club.club_id)}`;
   return <div className="core-dashboard-grid">
@@ -379,9 +384,15 @@ function LiveClubWorkspace({ club }: { club: NonNullable<NonNullable<CoreDataSou
     </Section>
     <Section className="core-dashboard-card" eyebrow="Squad" title={`${club.players} of ${club.player_limit} players`}>
       {club.roster.length
-        ? <ul className="core-activity-list">{club.roster.slice(0, 5).map((p) => <li key={p.roster_id}><span>{p.full_name}</span><small>{p.position ?? "Position not set"} · {p.state === "verified" ? "Verified" : p.state === "invited" ? "Invited" : "Registered"}</small></li>)}</ul>
+        ? <ul className="core-activity-list">{club.roster.slice(0, 5).map((p) => <li key={p.roster_id}><span>{p.jersey_no !== null ? <b className="core-jersey">{p.jersey_no}</b> : null}{p.full_name}</span><small>{p.position ?? "Position not set"} · {p.state === "verified" ? "Verified" : p.state === "invited" ? "Invited" : "Registered"}</small></li>)}</ul>
         : <p className="core-section-copy">No players yet. Invite athletes by their KAFRIADA NET ID.</p>}
       <Link href={`${base}/invite`} className="core-text-link">Invite a player <IconArrowRight size={16} /></Link>
+    </Section>
+    <Section className="core-dashboard-card" eyebrow="Officials" title={club.officials.length === 1 ? "1 official" : `${club.officials.length} officials`}>
+      {club.officials.length
+        ? <ul className="core-activity-list">{club.officials.slice(0, 5).map((o) => <li key={o.official_id}><span>{o.full_name}</span><small>{o.role === "other" && o.title ? o.title : OFFICIAL_ROLE[o.role]}</small></li>)}</ul>
+        : <p className="core-section-copy">Add the chairman, secretary, coaches and team manager.</p>}
+      <Link href={`${base}?tab=officials`} className="core-text-link">Manage officials <IconArrowRight size={16} /></Link>
     </Section>
     <Section className="core-dashboard-card" eyebrow="Verification" title={club.verified ? "Verified club" : "Not yet verified"}>
       <p className="core-section-copy">{club.verified ? "Your club carries the verified badge." : "Verify the club to raise the player limit and show the badge."}</p>

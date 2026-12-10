@@ -37,7 +37,7 @@ export const ROLE_MODULES: Record<CoreRole, CoreModule[]> = {
     { key: "verification", label: "Verification", detail: "Documents, affiliation and renewals", metric: "Approved" },
     { key: "athletes", label: "Athlete Management", detail: "Roster, invitations and status", metric: "125 athletes" },
     { key: "teams", label: "Teams & Squads", detail: "Teams, coaches, formations and fixtures", metric: "4 teams" },
-    { key: "coaches", label: "Coach Management", detail: "Qualifications, assignments and status", metric: "8 coaches" },
+    { key: "officials", label: "Officials & Staff", detail: "Chairman, secretary, coaches and team manager", metric: "8 officials" },
     { key: "invitations", label: "Invitations", detail: "Athlete, coach and admin invitations", metric: "6 pending" },
     { key: "transfers", label: "Transfer Management", detail: "Incoming, outgoing and history", metric: "2 requests" },
     { key: "leagues", label: "League Registration", detail: "Sanctioned leagues and tournaments", metric: "3 competitions" },
