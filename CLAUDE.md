@@ -69,6 +69,10 @@ DB tests skip unless `DATABASE_URL_APP` is in the environment:
 Migrations: same with `DATABASE_URL_MIGRATE`, then `python -m alembic upgrade head`.
 
 ## Gotchas (all hit for real)
+- **Render installs the newest packages on every build**, so a dependency's major release can
+  stop the API from starting with no code change (2026-12-10: sentry-sdk 3.0 removed options
+  our `init()` passes). Keep upper bounds on dependencies in `api/pyproject.toml`; read a failed
+  deploy's log in the Render dashboard (the API answers 404 to anything without the web key).
 - **Resend's free plan is 100 emails a day for the whole team.** On 2026-10-07 one dispatcher run
   against the dev database sent 107 queued test emails and locked out real password resets.
   Reserved test domains are now suppressed in `ResendSender`, but still: never run
