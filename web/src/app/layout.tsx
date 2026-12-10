@@ -7,7 +7,13 @@ import { Suspense } from "react";
 import { NavProgress } from "@/components/ui/NavProgress";
 import { ServiceWorker } from "@/components/ui/ServiceWorker";
 import { fontVariables } from "./fonts";
+import { FirstVisitPreloader } from "@/components/ui/FirstVisitPreloader";
+import { HydrationReady } from "@/components/ui/HydrationReady";
+import "@fontsource-variable/outfit";
+import "@fontsource-variable/inter";
 import "./globals.css";
+import "@/styles/profiles.css";
+import "@/styles/core.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");
@@ -35,11 +41,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={locale === "en" ? "en-NG" : locale} className={fontVariables}>
       <body>
+        <FirstVisitPreloader />
         <a href="#main" className="sr-only z-50 rounded-pill bg-boot px-4 py-3 font-bold text-chalk focus:not-sr-only focus:fixed focus:left-4 focus:top-4">{t("skip")}</a>
         <SiteHeader />
         <main id="main">{children}</main>
         <SiteFooter />
         <ServiceWorker />
+        <HydrationReady />
         <Suspense fallback={null}>
           <NavProgress label={tu("loading")} />
         </Suspense>

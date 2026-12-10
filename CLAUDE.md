@@ -655,6 +655,16 @@ Migrations: same with `DATABASE_URL_MIGRATE`, then `python -m alembic upgrade he
   authored by decobwebs, or the Hobby plan blocks the deploy). Live API:
   `kafriadanet-backend.onrender.com` (from `decobwebs/kafriadanet_backend`).
 
+- **CEO direction and CORE, Phase 1 step 1 — done 2026-12-10.** The CEO's minutes fix
+  the CORE app's five menus (Home, Club, Profile, Community, Marketplace) and three
+  phases: Phase 1 identity, clubs, community and league information; Phase 2 transfers;
+  Phase 3 marketplace. The developer's CORE screens (`web/src/components/core`,
+  `/core/*`, `/profiles`) are in `web/` behind sign-in; `coreAccount.ts` fills them from
+  the account and offers only roles it holds. Everything not yet in the API says
+  "Preview". **Dev Supabase is at migration 0018; 0019 is not applied there** (the
+  public profile endpoint 500s on it). Put CORE styling in `styles/core.css`, never
+  `globals.css`; the homepage's styles are `styles/home.module.css`.
+
 ## Next tasks, in order
 1. ~~Fix phone→identity leak (privacy bug).~~ Done 2026-09-11.
 2. ~~Registration copy promised an SMS code that is never sent.~~ Done 2026-09-11,

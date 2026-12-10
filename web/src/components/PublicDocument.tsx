@@ -1,7 +1,7 @@
 import Head from "next/head";
 import { createTranslator } from "next-intl";
 
-import { IconSearch, IconShirtSport, IconUser } from "@/components/icons";
+import { IconHome, IconSearch, IconShirtSport, IconUser, IconUsersGroup } from "@/components/icons";
 import { Footer, TopBar } from "@/components/ui/Navigation";
 import { DEFAULT_LOCALE } from "@/i18n/request";
 import messages from "../../messages/en.json";
@@ -48,6 +48,8 @@ export function PublicDocument({
         homeLabel={t("brand.home")}
         links={[
           { href: "/find", label: t("nav.findId"), icon: <IconSearch size={20} aria-hidden="true" /> },
+          { href: "/profiles", label: t("nav.profiles"), icon: <IconUsersGroup size={20} aria-hidden="true" /> },
+          { href: "/core/home", label: t("nav.corePreview"), icon: <IconHome size={20} aria-hidden="true" /> },
           { href: "/clubs/register", label: t("nav.registerClub"), icon: <IconShirtSport size={20} aria-hidden="true" />, publicOnly: true },
           { href: "/me", label: t("nav.myAccount"), icon: <IconUser size={20} aria-hidden="true" /> },
         ]}

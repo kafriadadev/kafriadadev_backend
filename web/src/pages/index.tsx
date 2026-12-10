@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { WithKuids } from "@/components/ui/Kuid";
 import { PlayerCard } from "@/components/ui/PlayerCard";
 import { Scoreboard } from "@/components/ui/Scoreboard";
+import styles from "@/styles/home.module.css";
 import { listLgas, type Lga } from "@/lib/api";
 
 /**
@@ -51,122 +52,139 @@ export default function Home({ open }: Props) {
   const howIcons = [<IconUser key="u" />, <IconShirtSport key="s" />, <IconQrcode key="q" />];
 
   return (
-    <PublicDocument>
-      {/* Kick-off: the centre circle chalks itself in, the card lifts and settles. */}
-      <section className="relative overflow-hidden border-b border-line bg-surface">
-        {/* A fixed size anchored to the top: sized from the section, it moved when the fonts arrived. */}
-        <CentreCircle draw className="pointer-events-none absolute -right-24 -top-20 size-[40rem] opacity-40 md:right-[8%]" />
-        <div className="relative mx-auto grid max-w-wide items-center gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.2fr_1fr] md:py-20">
-          <div>
-            <p className="inline-flex items-center gap-2 rounded-pill bg-bg px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-link">
-              <IconMapPin size={16} aria-hidden="true" />
-              {t("home.eyebrow")}
-            </p>
-            <h1 className="mt-4 text-4xl motion-rise">{t("home.title")}</h1>
-            <p className="mt-4 max-w-xl text-md text-muted">{t("home.lede")}</p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Button href="/register" size="lg" iconAfter={<IconArrowRight size={20} aria-hidden="true" />}>
-                {t("home.register")}
-              </Button>
-              <Button href="/find" variant="secondary" size="lg" icon={<IconSearch size={20} aria-hidden="true" />}>
-                {t("home.find")}
-              </Button>
+    <PublicDocument mainClassName={`home-document ${styles.doc}`}>
+      <div className="home-page">
+        <section className="home-hero">
+          <div className="home-hero__glow" aria-hidden="true" />
+          <CentreCircle draw className="home-hero__pitch" />
+          <div className="home-shell home-hero__layout">
+            <div className="home-hero__copy">
+              <p className="home-hero__eyebrow">
+                <IconMapPin size={16} aria-hidden="true" />
+                {t("home.eyebrow")}
+              </p>
+              <h1 className="home-hero__title">{t("home.title")}</h1>
+              <p className="home-hero__lede">{t("home.lede")}</p>
+              <div className="home-hero__actions">
+                <Button href="/register" size="lg" className="home-hero__primary" iconAfter={<IconArrowRight size={20} aria-hidden="true" />}>
+                  {t("home.register")}
+                </Button>
+                <Button href="/find" variant="secondary" size="lg" className="home-hero__secondary" icon={<IconSearch size={20} aria-hidden="true" />}>
+                  {t("home.find")}
+                </Button>
+              </div>
+              <p className="home-hero__note"><span aria-hidden="true" />{t("home.free")}</p>
             </div>
-            <p className="mt-3 text-xs text-muted">{t("home.free")}</p>
+            <div className="home-hero__visual">
+              <span className="home-hero__orbit home-hero__orbit--outer" aria-hidden="true" />
+              <span className="home-hero__orbit home-hero__orbit--inner" aria-hidden="true" />
+              <div className="home-hero__card-wrap">
+                <p className="sr-only">{t("home.sampleLabel")}</p>
+                <PlayerCard
+                  as="div"
+                  size="lg"
+                  nameAs="p"
+                  className="home-hero__player-card"
+                  data={{
+                    kuid: "KA-NG-JG-BKD-2026-000123",
+                    fullName: "Ahmed Musa",
+                    position: "Striker",
+                    lgaName: "Birnin Kudu",
+                    stateName: "Jigawa",
+                    year: 2026,
+                    verified: false,
+                  }}
+                  labels={{ idLabel: t("ui.idLabel"), verified: t("ui.verified"), photoAlt: "", noPhoto: t("ui.noPhoto") }}
+                />
+              </div>
+              <div className="home-hero__float home-hero__float--top" aria-hidden="true">
+                <span className="home-hero__float-icon"><IconQrcode size={19} /></span>
+                <span><small>{t("home.sampleLabel")}</small><strong>{t("home.facts.life")}</strong></span>
+              </div>
+              <div className="home-hero__float home-hero__float--bottom" aria-hidden="true">
+                <span className="home-hero__live-dot" />
+                <span><small>{t("home.facts.cost")}</small><strong>{t("home.facts.costValue")}</strong></span>
+              </div>
+            </div>
           </div>
-          <div className="relative mx-auto w-full max-w-xs motion-rise [animation-delay:120ms]">
-            {/* Filled by /delight.js on a capable device: the runner, leaning towards the pointer. */}
-            <div data-figure-slot="hero" className="pointer-events-none absolute -left-40 -top-12 -z-10 hidden w-72 text-text opacity-80 lg:block" aria-hidden="true" />
-            <p className="sr-only">{t("home.sampleLabel")}</p>
-            <PlayerCard
-              as="div"
-              size="lg"
-              nameAs="p"
-              data={{
-                kuid: "KA-NG-JG-BKD-2026-000123",
-                fullName: "Ahmed Musa",
-                position: "Striker",
-                lgaName: "Birnin Kudu",
-                stateName: "Jigawa",
-                year: 2026,
-                verified: false,
-              }}
-              labels={{ idLabel: t("ui.idLabel"), verified: t("ui.verified"), photoAlt: "", noPhoto: t("ui.noPhoto") }}
+          <div className="home-shell home-hero__stats">
+            <Scoreboard
+              className="home-scoreboard"
+              items={[
+                { label: t("home.facts.cost"), value: t("home.facts.costValue"), accent: true },
+                { label: t("home.facts.time"), value: t("home.facts.timeValue") },
+                { label: t("home.facts.life"), value: t("home.facts.lifeValue") },
+              ]}
             />
           </div>
-        </div>
-      </section>
-
-      <div className="mx-auto max-w-wide space-y-16 px-4 py-14 sm:px-6">
-        <Scoreboard
-          items={[
-            { label: t("home.facts.cost"), value: t("home.facts.costValue"), accent: true },
-            { label: t("home.facts.time"), value: t("home.facts.timeValue") },
-            { label: t("home.facts.life"), value: t("home.facts.lifeValue") },
-          ]}
-        />
-
-        <section aria-labelledby="how">
-          <h2 id="how" className="text-2xl uppercase">{t("home.howTitle")}</h2>
-          <ol className="mt-6 grid gap-4 md:grid-cols-3">
-            {how.map((step, i) => (
-              <li key={step.title} className="touchline rounded-r-card bg-surface p-5">
-                <Iso fig={HOW[i]} name={`how-${i + 1}`} className="mx-auto mb-4 max-w-[17rem]" />
-                <p className="flex items-center gap-3">
-                  <span className="grid size-10 place-items-center rounded-full bg-pitch text-on-pitch" aria-hidden="true">{howIcons[i]}</span>
-                  <span className="font-display text-xl font-extrabold uppercase italic">
-                    <span className="text-muted">{i + 1}.</span> {step.title}
-                  </span>
-                </p>
-                <p className="mt-3 text-muted"><WithKuids text={step.text} /></p>
-              </li>
-            ))}
-          </ol>
         </section>
 
-        <section aria-labelledby="open">
-          <h2 id="open" className="text-2xl uppercase">{t("home.openTitle")}</h2>
-          {open.length ? (
-            <ul className="mt-4 flex flex-wrap gap-2">
-              {open.map((l) => (
-                <li key={l.id} className="inline-flex min-h-10 items-center gap-2 rounded-pill bg-check-bg px-4 font-bold text-check">
-                  <span className="size-2 rounded-full bg-kit-red" aria-hidden="true" />
-                  {l.name}
+        <div className="home-shell home-content">
+          <section aria-labelledby="how" className="home-section">
+            <div className="home-section__heading">
+              <p className="home-section__eyebrow">KAFRIADA NET</p>
+              <h2 id="how">{t("home.howTitle")}</h2>
+            </div>
+            <ol className="home-steps">
+              {how.map((step, i) => (
+                <li key={step.title} className="home-step">
+                  <div className="home-step__art"><Iso fig={HOW[i]} name={`how-${i + 1}`} className="mx-auto max-w-[17rem]" /></div>
+                  <p className="home-step__title">
+                    <span className="home-step__icon" aria-hidden="true">{howIcons[i]}</span>
+                    <span><small>0{i + 1}</small>{step.title}</span>
+                  </p>
+                  <p className="home-step__text"><WithKuids text={step.text} /></p>
                 </li>
               ))}
-            </ul>
-          ) : (
-            <p className="mt-3 text-muted">{t("home.openNone")}</p>
-          )}
-        </section>
+            </ol>
+          </section>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <section aria-labelledby="verify" className="rounded-card border border-line p-6">
-            <Iso fig={BOOTH} name="booth" className="mx-auto mb-4 max-w-xs" />
-            <h2 id="verify" className="text-xl uppercase">{t("home.verifyTitle")}</h2>
-            <p className="mt-3 text-muted">{t("home.verifyText")}</p>
-            <p className="mt-4 flex gap-4 text-xs font-bold">
-              <span className="inline-flex items-center gap-1.5"><IconCreditCard size={20} aria-hidden="true" /> {t("home.payCard")}</span>
-              <span className="inline-flex items-center gap-1.5"><IconCash size={20} aria-hidden="true" /> {t("home.payCash")}</span>
-            </p>
+          <section aria-labelledby="open" className="home-open-panel">
+            <div className="home-open-panel__copy">
+              <p className="home-section__eyebrow">{t("home.eyebrow")}</p>
+              <h2 id="open">{t("home.openTitle")}</h2>
+              <p>{open.length ? t("home.free") : t("home.openNone")}</p>
+            </div>
+            {open.length ? (
+              <ul className="home-open-list">
+                {open.map((l) => (
+                  <li key={l.id}><span aria-hidden="true" />{l.name}</li>
+                ))}
+              </ul>
+            ) : null}
           </section>
-          <section aria-labelledby="clubs" className="rounded-card border border-line p-6">
-            <Iso fig={BENCH} name="bench" className="mx-auto mb-4 max-w-xs" />
-            <h2 id="clubs" className="text-xl uppercase">{t("home.clubsTitle")}</h2>
-            <p className="mt-3 text-muted">{t("home.clubsText")}</p>
-            <Button href="/clubs/register" variant="secondary" className="mt-4" icon={<IconShirtSport size={20} aria-hidden="true" />}>
-              {t("home.clubsAction")}
-            </Button>
-          </section>
+
+          <div className="home-feature-grid">
+            <section aria-labelledby="verify" className="home-feature-card home-feature-card--verify">
+              <div className="home-feature-card__art"><Iso fig={BOOTH} name="booth" className="mx-auto max-w-xs" /></div>
+              <div className="home-feature-card__body">
+                <p className="home-section__eyebrow">{t("home.payCard")} · {t("home.payCash")}</p>
+                <h2 id="verify">{t("home.verifyTitle")}</h2>
+                <p>{t("home.verifyText")}</p>
+                <p className="home-feature-card__methods">
+                  <span><IconCreditCard size={19} aria-hidden="true" /> {t("home.payCard")}</span>
+                  <span><IconCash size={19} aria-hidden="true" /> {t("home.payCash")}</span>
+                </p>
+              </div>
+            </section>
+            <section aria-labelledby="clubs" className="home-feature-card home-feature-card--clubs">
+              <div className="home-feature-card__art"><Iso fig={BENCH} name="bench" className="mx-auto max-w-xs" /></div>
+              <div className="home-feature-card__body">
+                <h2 id="clubs">{t("home.clubsTitle")}</h2>
+                <p>{t("home.clubsText")}</p>
+                <Button href="/clubs/register" variant="secondary" className="home-feature-card__button" icon={<IconShirtSport size={20} aria-hidden="true" />}>
+                  {t("home.clubsAction")}
+                </Button>
+              </div>
+            </section>
+          </div>
         </div>
       </div>
 
       {/* The one action, always in reach on a phone. */}
-      <div className="sticky bottom-0 z-20 border-t border-line bg-bg p-3 sm:hidden">
+      <div className="home-mobile-cta">
         <Button href="/register" size="lg" block>{t("home.register")}</Button>
       </div>
-      <script src="/delight.js" defer />
-      <script src="/iso.js" defer />
     </PublicDocument>
   );
 }

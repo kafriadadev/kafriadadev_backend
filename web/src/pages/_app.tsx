@@ -1,5 +1,6 @@
 import type { AppProps } from "next/app";
 import { fontRootCss } from "@/app/fonts";
+import { HydrationReady } from "@/components/ui/HydrationReady";
 import "@/app/globals.css";
 
 /**
@@ -15,6 +16,7 @@ export default function App({ Component, pageProps }: AppProps) {
       {/* Server-rendered, so it works with the runtime switched off. */}
       <style dangerouslySetInnerHTML={{ __html: fontRootCss }} />
       <Component {...pageProps} />
+      <HydrationReady />
     </>
   );
 }

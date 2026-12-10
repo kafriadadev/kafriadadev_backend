@@ -30,6 +30,54 @@ was checked live and what the result was. Say plainly when something is
 
 ---
 
+## 2026-12-10 — CORE workspace brought in and signed in (CEO Phase 1, step 1)
+**Commit(s):** the commit that adds this entry.
+
+**Built:** the five-menu CORE workspace (Home, Club, Profile, Community, Marketplace) and
+the profile rooms from `kafriadadev/kafriadadev_frontend` (Aliyuabk, 3–5 Dec) are now in
+`web/`. `/core` requires a session; `components/core/coreAccount.ts` loads the account
+(`/v1/me`, the public profile, `/v1/athletes/me/clubs`, `/v1/clubs/{id}`) and offers only
+the roles it holds: athlete (has a KUID), club (`club_admin` grant), organization
+(`lga_coordinator` or `super_admin`). A role asked for in `?role=` that the account does
+not hold is ignored. Profile and Club show the real name, ID, QR code, verification
+stage, club, invitations, squad and player limit. A real account sees no sample
+notifications or "verified" records, and module cards read "Preview". The role switch
+works without JavaScript.
+
+**Why:** the CEO's minutes (dated 29 Dec 2026) fix the five menus as the CORE
+foundation. The developer's screens match them, so they are the starting point; each
+area is wired to the API as its backend exists.
+
+**Fixed from the import:** `/core/home` never loaded with JavaScript off (`loading.tsx`
+removed); counters rendered 0 without JavaScript; the phone menu had been replaced by a
+JavaScript-only drawer (the `<details>` menu is restored); a preloader script had been
+added to the zero-JS public pages (removed there); `home.css` loaded on every public page
+and took PUB-01 over 60 KB (now `home.module.css`, scoped to the homepage); his additions
+to `globals.css` moved to `core.css`; dark mode on the homepage (dark text on dark); low
+contrast on his gradients and match cards; IDs breaking across lines. Not taken: his
+build prompts, the handoff-PDF script, the `.env.example` line and the `@swc/core`
+override. New dependencies: `framer-motion`, `@fontsource-variable/inter`,
+`@fontsource-variable/outfit`.
+
+**Verified:** typecheck and build; `check:render` all passed, including signed-in
+audits of every CORE tab for an athlete and a club administrator; `check:a11y` no
+violations; a text check of `/core/profile`, `/core/club` and `/core/home` for both
+accounts with JavaScript on and off, and of the signed-out redirect. All against the
+private local PostgreSQL. **The dev Supabase is at migration 0018:** 0019 (athlete
+stages, 2026-11-11) was never applied there, and the public profile endpoint fails on it
+(`career_history` missing). Not applied in this session because that database may serve
+the live site; it needs a decision. `npm run lint` is not configured (it prompts to
+create a config).
+
+**Not done / open:** the rest of CORE is still sample data, marked "Preview": Home
+discovery, the Community feed, Marketplace, coach and fan workspaces, transfers, matches
+and leagues. Outfit and Inter load on app pages (Hausa letters unchecked). Strings in
+the CORE components are not in `messages/en.json` yet. Next in Phase 1: athlete and club
+profiles in full (photos, officials, jersey numbers), then coach and organization
+registration, the community feed and league information.
+
+---
+
 ## 2026-11-11 — Four-tab navigation for athletes, clubs and the administrator
 **Commit(s):** the commit that adds this entry.
 

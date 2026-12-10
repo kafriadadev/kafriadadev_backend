@@ -73,6 +73,7 @@
   }
 
   var idle = window.requestIdleCallback || function (fn) { return setTimeout(fn, 1500); };
-  if (document.readyState === "complete") idle(run);
-  else addEventListener("load", function () { idle(run); });
+  function afterHydration() { idle(run); }
+  if (window.__kafriadaHydrated) afterHydration();
+  else window.addEventListener("kafriada:hydrated", afterHydration, { once: true });
 })();

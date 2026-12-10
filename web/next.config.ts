@@ -8,6 +8,11 @@ const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
 
+  // Keep Next's resolver and watcher inside this app. A package-lock in the
+  // parent user folder was being mistaken for the workspace root on Windows.
+  turbopack: { root: process.cwd() },
+  outputFileTracingRoot: process.cwd(),
+
   // The container image runs .next/standalone/server.js, which carries only the
   // node_modules actually reached at runtime. Harmless locally: `next start`
   // still serves the same build.
@@ -23,7 +28,9 @@ const config: NextConfig = {
   // A photograph is up to 10MB and, with JavaScript off, arrives as a plain form POST
   // to a server action; the default limit (1MB) would refuse every phone camera.
   experimental: {
-    optimizePackageImports: [],
+    // The CORE workspace imports many icons from this barrel. Import only the
+    // icons used by each route instead of traversing the full icon package.
+    optimizePackageImports: ["@tabler/icons-react"],
     serverActions: { bodySizeLimit: "12mb" },
   },
 
