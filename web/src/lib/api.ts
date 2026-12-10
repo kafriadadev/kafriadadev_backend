@@ -604,7 +604,12 @@ export function updateClub(
 
 /** CLB-02: one club's dashboard. The API refuses any club the caller does not administer. */
 export function getClub(token: string, clubId: string): Promise<ClubDashboard> {
-  return call<ClubDashboard>(`/v1/clubs/${encodeURIComponent(clubId)}`, { token });
+  // An API from before migration 0020 sends neither officials nor shirt numbers.
+  return call<ClubDashboard>(`/v1/clubs/${encodeURIComponent(clubId)}`, { token }).then((club) => ({
+    ...club,
+    officials: club.officials ?? [],
+    roster: club.roster.map((row) => ({ ...row, jersey_no: row.jersey_no ?? null })),
+  }));
 }
 
 export type PlayerMatch = {
