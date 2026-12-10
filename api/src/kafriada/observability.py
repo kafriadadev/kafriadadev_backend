@@ -102,9 +102,8 @@ def configure_sentry(settings: Settings) -> bool:
         environment=settings.environment.value,
         release=settings.release,
         traces_sample_rate=settings.sentry_traces_sample_rate,
-        # Profiling samples stack traces of running code. Not needed to find the
-        # first faults, and it is the setting most likely to surprise on cost.
-        profiles_sample_rate=0.0,
+        # Profiling stays off: it is off unless configured, and the option was
+        # removed in sentry-sdk 3, where passing it stops the API from starting.
         send_default_pii=False,
         max_request_body_size="never",
         before_send=_before_send,
